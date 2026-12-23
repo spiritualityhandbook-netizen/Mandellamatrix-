@@ -1,8 +1,14 @@
 """
-DuoBeta — living growth / self-understanding (Voynich structural).
+DuoBeta — generation-stamped activity ledger (counter + entries).
 
-Not conscious. Understands itself in its way: structure, ports, generation, ledger.
-AI can comprehend through Mandell surface (compact structure, less waste).
+Honest scope (Wave5, audit 07 §4): evolve() increments an integer
+counter and appends a timestamped entry. There is no selection,
+fitness, variation, inheritance, feedback, or learning in this
+package, and nothing here changes behaviour based on outcomes —
+"living growth / evolution / self-understanding" would overclaim
+it. (Policy-gated learning proposals, where they exist, live in
+form/mandell/duobeta_learn.py, not here.) Not conscious; the
+"rings" tuple is structural naming only.
 """
 
 from __future__ import annotations
@@ -37,7 +43,10 @@ class DuoBeta:
         return utc_now_str()
 
     def understand_self(self) -> Dict[str, Any]:
-        """Self-understanding for the program — structural, not sentient."""
+        """Status dict: matrix summary + counter/ledger counts.
+
+        Structural reporting only — not sentience or learning.
+        """
         assert_floor_intact()
         base = self.matrix.understand()
         return {
@@ -46,11 +55,16 @@ class DuoBeta:
             "generation": self.generation,
             "rings": list(self.rings),
             "ledger_len": len(self.ledger),
-            "mode": "living growth — combine without clobber",
+            "mode": "generation-stamped activity ledger "
+                    "(counter + append-only entries; no "
+                    "selection/learning in this package)",
             "floor": list(FLOOR),
         }
 
     def evolve(self, detail: str = "tick") -> Dict[str, Any]:
+        """Log one step: counter += 1, append entry. No evolution
+        in the biological/selection sense happens here; the name
+        is historical canon, the behaviour is a ledger append."""
         assert_floor_intact()
         # reject floor-hostile growth
         if "override floor" in detail.lower():

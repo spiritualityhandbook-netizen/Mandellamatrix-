@@ -145,7 +145,16 @@ def req(base, method, path, body=None):
 
 
 def main():
-    owners = {"py": f"Eq60Py{RUN}", "gui": f"Eq60Gui{RUN}", "repl": f"Eq60Repl{RUN}"}
+    # Studio identity is a registered principal handle now (typed
+    # 'owner' is retired); register the GUI leg's principal first.
+    from form.principals import Registry, RegistryError
+    owners = {"py": f"eq60py{RUN}", "gui": f"eq60gui{RUN}",
+              "repl": f"eq60repl{RUN}"}
+    for handle in owners.values():
+        try:
+            Registry().signup(handle, f"Eq60 {handle}")
+        except RegistryError:
+            pass  # already registered by an earlier run in this copy
     for o in owners.values():
         cleanup(o)
     try:
@@ -165,11 +174,22 @@ def main():
                 if i in ENGLISH_FOR:
                     _, landed = req(base, "POST", "/api/english",
                                     {"english": ENGLISH_FOR[i],
-                                     "owner": owners["gui"]})
+                                     "principal": owners["gui"]})
+                    if not landed.get("seed") or not (
+                            landed.get("nursery") or {}).get("pid"):
+                        # Root-cause note (Wave1-tests): this used to
+                        # KeyError 'seed' when /api/english 500'd
+                        # (excluded form.census_standdown broke the
+                        # Studio import chain). Record the server's
+                        # actual error as a failed check instead.
+                        check(f"A0.english_lands_seed_{i}", False,
+                              f"landed={landed!r}")
+                        receipts_gui.append(None)
+                        continue
                     _, payload = req(base, "POST", "/api/execute", {
                         "seed": landed["seed"],
                         "pid": landed["nursery"]["pid"],
-                        "owner": owners["gui"],
+                        "principal": owners["gui"],
                         "origin": "ai_proposal"})
                     receipts_gui.append(
                         norm(payload.get("result") or {}))
@@ -179,7 +199,7 @@ def main():
                     # (store snapshot compared in A2).
                     status, payload = req(
                         base, "POST", "/api/execute",
-                        {"seed": s_, "owner": owners["gui"]})
+                        {"seed": s_, "principal": owners["gui"]})
                     refusals_gui[i] = (status, payload.get(
                         "refusal_kind"))
                     receipts_gui.append(None)

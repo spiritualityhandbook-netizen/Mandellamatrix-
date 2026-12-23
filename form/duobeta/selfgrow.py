@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-SelfGrow L3 — program evolves using Mandell seeds against live foundation.
+SelfGrow L3 — experimental cycler over 12 hard-coded Mandell seeds.
+
+Honest scope (Wave5, audit 07 §4): this cycles a fixed curriculum
+list into matrix.snap() and bumps the DuoBeta counter. It does
+not evolve, select, or learn; snapping a seed that names a
+capability does not prove the capability exists.
 
 13[Loop] > 04[Transform] >> 50[Manifest] :: SelfGrow
 
@@ -40,8 +45,9 @@ except ImportError:
     from form.duobeta.growth import DuoBeta
     from form.open import open_program
 
-_DATA = os.path.join(os.path.dirname(__file__), "..", "state")
-os.makedirs(_DATA, exist_ok=True)
+from form.state_paths import state_dir as _resolved_state_dir
+
+_DATA = _resolved_state_dir()
 # PAC-I classification: NONCANONICAL / EXPERIMENTAL sidecars.
 # selfgrow is a CLI/experimental tool (entry: form/grow.py __main__); these
 # files hold its curriculum/watch telemetry only. They are NEVER read by any

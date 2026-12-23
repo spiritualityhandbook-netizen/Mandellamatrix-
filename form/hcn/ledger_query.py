@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Ledger access — ask anything about anything, derived only.
+"""Ledger access — six fixed questions, derived only.
 
-Ace order 2026-12-20: with a powerful ledger system Mandellamatrix can
-easily access all information about anything. One query surface over
-the compositional ledger (129 parts, identity five) + unified index:
-component history, actor trail, kind/time range, whole verification,
-orphan/coverage report, hand-off chain walk.
+One query surface over the compositional ledger (130 catalogued
+parts: 101 Dells + 23 organs + 6 families, identity five) +
+unified index: component history, actor trail, kind/time range,
+whole verification (unkeyed-hash consistency check, not
+tamper-proofing), orphan/coverage report, hand-off chain walk.
+Answers cover only the sources supplied (the dock caller
+precaps them), never silently all history.
 
 Scope: owner (scope_actor None) sees all rows; a guest scope sees
 only its own actor rows and may not trail another actor. Catalog and

@@ -365,8 +365,8 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--revoke-token", default=None,
                         metavar="TOKEN_ID")
     args = parser.parse_args(argv)
-    state_dir = args.state_dir or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "state")
+    from form.state_paths import state_dir as _resolved_state_dir
+    state_dir = args.state_dir or _resolved_state_dir()
     state_dir = os.path.abspath(state_dir)
     if args.issue_token or args.revoke_token:
         store = TokenStore(args.owner, state_dir)

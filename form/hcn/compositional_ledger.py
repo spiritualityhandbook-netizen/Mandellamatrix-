@@ -97,12 +97,22 @@ def emit_receipt(component_id, kind, actor=None, time=None,
 
 def compose(parent_id, children) -> dict:
     """Child receipts compose into parent: Merkle root binds every
-    child hash; order-independent; tamper/missing detectable."""
+    child hash; order-independent. Unkeyed hashes: inconsistency
+    is detectable against a trusted root, a recomputed forgery
+    is not (no signature/anchored root — audit 06 C6)."""
     if not isinstance(children, list) or not children:
         raise CompositionError("children_empty")
+    seen_ids = set()
     for child in children:
-        if not isinstance(child, dict) or not child.get("hash"):
+        if (not isinstance(child, dict)
+                or not isinstance(child.get("id"), str)
+                or not child.get("id")
+                or not isinstance(child.get("hash"), str)
+                or not child.get("hash")):
             raise CompositionError("child_malformed")
+        if child["id"] in seen_ids:
+            raise CompositionError(f"child_duplicate:{child['id']}")
+        seen_ids.add(child["id"])
     parent = {
         "id": parent_id, "kind": "compose",
         "children": sorted(c["id"] for c in children),
@@ -135,27 +145,86 @@ def whole_receipt(children) -> dict:
     return whole
 
 def verify_whole(parent, children) -> dict:
-    """Recompute from parts: divergences named, never averaged."""
+    """Recompute from parts: divergences named, never averaged.
+
+    Actually checks hashes (audit 06 C6): every child hash, the
+    Merkle root, the parent's own hash, the declared child
+    id/hash lists against the children supplied (missing, extra,
+    duplicate, malformed), and — when present — parts_total /
+    parts_present / orphans against each other and the catalog.
+    CONSERVED means internally consistent with the supplied
+    root only: hashes are unkeyed, so a forger who recomputes
+    child + root + parent hashes is not detected here.
+    """
     divergences = []
     if not isinstance(parent, dict) or not isinstance(children, list):
         raise CompositionError("verify_malformed")
-    have_ids = {c.get("id") for c in children if isinstance(c, dict)}
-    for cid in parent.get("children", []):
+    # Parent's own hash.
+    if not parent.get("hash"):
+        divergences.append("parent_hash_missing")
+    elif _hash({k: v for k, v in parent.items()
+                if k != "hash"}) != parent["hash"]:
+        divergences.append("parent_hash_diverged")
+    # Children: shape, duplicates, per-child hash.
+    have_ids = []
+    for child in children:
+        if (not isinstance(child, dict)
+                or not isinstance(child.get("id"), str)
+                or not child.get("id")
+                or not isinstance(child.get("hash"), str)
+                or not child.get("hash")):
+            divergences.append("child_malformed")
+            continue
+        if child["id"] in have_ids:
+            divergences.append(f"duplicate_child:{child['id']}")
+        have_ids.append(child["id"])
+        recomputed = _hash({k: v for k, v in child.items()
+                            if k != "hash"})
+        if recomputed != child["hash"]:
+            divergences.append(f"child_tampered:{child['id']}")
+    declared_ids = parent.get("children")
+    if not isinstance(declared_ids, list):
+        divergences.append("parent_children_missing")
+        declared_ids = []
+    for cid in declared_ids:
         if cid not in have_ids:
             divergences.append(f"missing_child:{cid}")
-    for child in children:
-        if isinstance(child, dict) and child.get("hash"):
-            recomputed = _hash({k: v for k, v in child.items()
-                                if k != "hash"})
-            if recomputed != child["hash"]:
-                divergences.append(f"child_tampered:{child.get('id')}")
+    for cid in have_ids:
+        if cid not in declared_ids:
+            divergences.append(f"extra_child:{cid}")
+    if sorted(declared_ids) != declared_ids or \
+            len(set(declared_ids)) != len(declared_ids):
+        divergences.append("parent_children_not_sorted_unique")
+    declared_hashes = parent.get("child_hashes")
+    actual_hashes = sorted(c["hash"] for c in children
+                            if isinstance(c, dict) and c.get("hash"))
+    if declared_hashes != actual_hashes:
+        divergences.append("child_hashes_diverged")
     root = merkle_root([c["hash"] for c in children
                         if isinstance(c, dict) and c.get("hash")])
     if root != parent.get("children_root"):
         divergences.append("children_root_diverged")
+    # Whole-receipt coverage fields, when present.
+    if any(k in parent for k in ("parts_total", "parts_present",
+                                  "orphans")):
+        orphans = parent.get("orphans")
+        if not isinstance(orphans, list) or \
+                sorted(set(orphans)) != orphans:
+            divergences.append("orphans_not_sorted_unique")
+            orphans = orphans if isinstance(orphans, list) else []
+        if parent.get("parts_present") != \
+                (parent.get("parts_total") or 0) - len(orphans):
+            divergences.append("parts_present_diverged")
+        cat = component_catalog()
+        if parent.get("parts_total") != len(cat):
+            divergences.append("parts_total_diverged")
+        if orphans != sorted(c["id"] for c in cat if c["orphan"]):
+            divergences.append("orphans_diverged")
     return {"authority": "none_derived_receipt", "mutations": 0,
             "verdict": "CONSERVED" if not divergences else "DIVERGED",
-            "divergences": divergences}
+            "divergences": divergences,
+            "hash_check": "unkeyed_sha256_consistency_only",
+            "anchored": False}
 
 EMISSIONS = []
 EMISSIONS_CAP = 1000

@@ -122,8 +122,8 @@ class ReadOnlyDock:
                 "(letters, digits, _ . -, max 64 chars)")
         self.owner = owner
         if state_dir is None:
-            state_dir = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "..", "state")
+            from form.state_paths import state_dir as _resolved_state_dir
+            state_dir = _resolved_state_dir()
         self.state_dir = os.path.abspath(state_dir)
         # U4: host-bound governed adapter registry, or None. Guests
         # can read through registered adapters; they cannot register,
@@ -704,8 +704,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     adapter_registry = None
     if args.fs_root:
         from .adapters import (DEFAULT_MAX_BYTES, AdapterRegistry)
-        state_dir = args.state_dir or os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "..", "state")
+        from form.state_paths import state_dir as _resolved_state_dir
+        state_dir = args.state_dir or _resolved_state_dir()
         adapter_registry = AdapterRegistry(
             args.owner, os.path.abspath(state_dir))
         outcome = adapter_registry.register_filesystem(

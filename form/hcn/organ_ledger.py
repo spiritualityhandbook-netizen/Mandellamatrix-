@@ -3,9 +3,12 @@
 Ace order 2026-12-20: ledger beautiful = efficient, organized,
 productive; every organ needs NAME/JOB/HAND-OFF/HEALTH/LEDGER.
 
-This is the audit organ's production hand-off: run_audit_receipt
-executes incorporation_audit.run_audit (previously zero prod
-callers) and returns its result as a normalized receipt row.
+STOOD DOWN / test-only (Wave5, audit 06): this module has zero
+production importers. It is NOT the audit organ's production
+hand-off, whatever earlier text claimed. run_audit_receipt
+executes incorporation_audit.run_audit and returns its result
+as a normalized receipt row when a test (or a future wired
+caller) invokes it.
 emit_organ_receipts stamps caller-supplied real event records
 (nursery grant/edit receipts, ringed suppression receipts, audit
 receipts) with their organ and shapes them as unified-index

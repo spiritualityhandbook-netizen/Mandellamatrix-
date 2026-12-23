@@ -2,8 +2,11 @@
 """Mandellamatrix Studio GUI API regression (P5).
 
 Drives the REAL Studio server (gui.server) over HTTP on an
-ephemeral port, against throwaway owners whose state files are
-removed exactly afterwards (program_/nursery_/ideas_). The
+ephemeral port, against throwaway registered principals
+(unique handles per run; typed-owner identity is retired —
+no --owner, ?owner=, {"owner": ...} or state.owner anywhere)
+whose state files are removed exactly afterwards
+(program_/nursery_/ideas_). The
 server is a front-end, so every check goes through the public
 paths it wraps: open_program, execute_seed, parse_seed, the
 canonical DELLS registry and the view_rooms growth lens.
@@ -24,7 +27,8 @@ Contract coverage:
     executes ok=True through the proposal door
   * /api/growth: lens stages equal the fixture plants' own
     stages, attributed by the growth force (canonical authority)
-  * /api/owner: owner isolation (B empty, A intact on return)
+  * /api/owner: principal isolation by handle (B empty, A
+    intact on return); state.principal names the handle
   * error states: empty/arbitrary seed is a typed 403 refusal,
     non-JSON body a 400, never a crash
 
@@ -40,6 +44,7 @@ import shutil
 import sys
 import threading
 import urllib.error
+import uuid
 import urllib.request
 from http.server import ThreadingHTTPServer
 
@@ -49,7 +54,10 @@ import gui.server as studio  # noqa: E402
 from form.mandell.registry import DELLS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OWNERS = ("GuiApiTestA", "GuiApiTestB", "GuiApiTestEx")
+_RUN = uuid.uuid4().hex[:8]
+# Registered-principal handles (unique per run, valid handle
+# shape); the program/nursery state key is the handle itself.
+PRINCIPALS = (f"guiapi{_RUN}a", f"guiapi{_RUN}b", f"guiapi{_RUN}ex")
 CHECKS = []
 
 
@@ -60,15 +68,25 @@ def check(name, cond):
         raise AssertionError(name)
 
 
-def _cleanup(owner):
-    state = os.path.join(ROOT, "form", "state")
-    for name in (f"program_{owner}.json", f"nursery_{owner}.json"):
+def _cleanup(handle):
+    # State lives outside the package (form/state_paths.py).
+    from form.state_paths import state_dir
+    state = state_dir()
+    for name in (f"program_{handle}.json", f"nursery_{handle}.json"):
         path = os.path.join(state, name)
         if os.path.exists(path):
             os.remove(path)
-    ideas = os.path.join(state, f"ideas_{owner}")
+    ideas = os.path.join(state, f"ideas_{handle}")
     if os.path.isdir(ideas):
         shutil.rmtree(ideas)
+
+
+def _register(handle, display):
+    from form.principals import Registry, RegistryError
+    try:
+        Registry().signup(handle, display)
+    except RegistryError:
+        pass  # already registered (re-run in the same state dir)
 
 
 _TOKEN = None
@@ -111,28 +129,30 @@ def _json(base, method, path, body=None, raw=None):
         return status, text
 
 
-def _land_and_run(base, english, owner):
+def _land_and_run(base, english, handle):
     """The only Studio execution path: land PENDING via
     /api/english, then execute by landed pid."""
     status, landed = _json(base, "POST", "/api/english",
-                           {"english": english, "owner": owner})
+                           {"english": english, "principal": handle})
     assert status == 200 and landed.get("ok"), landed
     return _json(base, "POST", "/api/execute",
                  {"seed": landed["seed"],
                   "pid": landed["nursery"]["pid"],
-                  "owner": owner, "origin": "ai_proposal"})
+                  "principal": handle, "origin": "ai_proposal"})
 
 
 def run_all():
-    for owner in OWNERS:
-        _cleanup(owner)
-    saved_owner = studio._ACTIVE_OWNER
+    for handle in PRINCIPALS:
+        _cleanup(handle)
+        _register(handle, f"Gui Api {handle}")
+    saved_principal = studio._ACTIVE_PRINCIPAL
+    studio._ACTIVE_PRINCIPAL = PRINCIPALS[0]
     server = ThreadingHTTPServer(("127.0.0.1", 0), studio._Handler)
     base = "http://127.0.0.1:%d" % server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        a, b, ex = OWNERS
+        a, b, ex = PRINCIPALS
 
         # --- static assets -------------------------------------
         status, page = _req(base, "GET", "/")
@@ -196,10 +216,11 @@ def run_all():
         check("execute response state shows the stored value",
               (payload.get("state") or {}).get("store", {}).get("tempo")
               == "120")
-        status, payload = _json(base, "GET", f"/api/state?owner={a}")
+        status, payload = _json(base, "GET", f"/api/state?principal={a}")
         state = payload.get("state") or {}
-        check("/api/state round-trips the store for the owner",
-              state.get("owner") == a
+        check("/api/state round-trips the store for the principal",
+              (state.get("principal") or {}).get("handle") == a
+              and "owner" not in state
               and state.get("store", {}).get("tempo") == "120"
               and state.get("store_count") == 1)
 
@@ -210,12 +231,12 @@ def run_all():
         status, payload = _json(
             base, "POST", "/api/execute",
             {"seed": "08[Create] :: Alpha >> 151[Harmonic] :: x",
-             "owner": a})
+             "principal": a})
         check("arbitrary reserved chain refused 403 proposal-only",
               status == 403
               and payload.get("refusal_kind")
               == "proposal_only_execute")
-        status, payload = _json(base, "GET", f"/api/state?owner={a}")
+        status, payload = _json(base, "GET", f"/api/state?principal={a}")
         check("refused arbitrary chain mutated nothing",
               (payload.get("state") or {}).get("store")
               == {"tempo": "120"})
@@ -226,8 +247,15 @@ def run_all():
               payload.get("result", {}).get("ok") is True)
 
         # --- shipped English examples all land + execute --------
+        # Scope to the english-examples select: the page's other
+        # selects (principal, seat handle/role) carry option
+        # values that are not English examples.
+        _ex_block = re.search(
+            r'<select id="english-examples"[^>]*>(.*?)</select>',
+            page, re.S)
         examples = [html_mod.unescape(v) for v in
-                    re.findall(r'<option value="([^"]*)"', page)
+                    re.findall(r'<option value="([^"]*)"',
+                               _ex_block.group(1) if _ex_block else "")
                     if v]
         check("index ships plain-English examples, no seed examples",
               len(examples) >= 7
@@ -265,7 +293,7 @@ def run_all():
         check("fixture plant actually grew past seed",
               plant_stage != "seed")
         growth.plant("GhostPlantNoUnit")
-        status, payload = _json(base, "GET", f"/api/growth?owner={a}")
+        status, payload = _json(base, "GET", f"/api/growth?principal={a}")
         nodes = (payload.get("growth") or {}).get("nodes") or []
         by_label = {n.get("label"): n for n in nodes}
         check("growth nodes are exactly the canonical plane units",
@@ -283,10 +311,10 @@ def run_all():
                   n.get("stage") is None
                   and n.get("stage_source") == "unplanted"
                   for n in unplanted))
-        status, payload = _json(base, "GET", f"/api/growth?owner={b}")
+        status, payload = _json(base, "GET", f"/api/growth?principal={b}")
         bprog = studio._get_program(b)
         bnodes = (payload.get("growth") or {}).get("nodes") or []
-        check("plantless owner's units appear unplanted, not hidden",
+        check("plantless principal's units appear unplanted, not hidden",
               {n.get("id") for n in bnodes}
               == {n["id"] for n in bprog.nodes_payload()}
               and len(bnodes) >= 1 and all(
@@ -324,20 +352,25 @@ def run_all():
               len(p_unpl["nodes"]) == 1
               and p_unpl["nodes"][0].get("stage_source") == "unplanted")
 
-        # --- /api/owner isolation -------------------------------
-        status, payload = _json(base, "POST", "/api/owner", {"owner": b})
+        # --- /api/owner principal isolation ----------------------
+        status, payload = _json(base, "POST", "/api/owner",
+                                {"handle": b})
         state = payload.get("state") or {}
-        check("switching to owner B shows B's own empty store",
-              state.get("owner") == b and state.get("store_count") == 0)
-        status, payload = _json(base, "POST", "/api/owner", {"owner": a})
+        check("switching to principal B shows B's own empty store",
+              (state.get("principal") or {}).get("handle") == b
+              and "owner" not in state
+              and state.get("store_count") == 0)
+        status, payload = _json(base, "POST", "/api/owner",
+                                {"handle": a})
         state = payload.get("state") or {}
         check("switching back to A keeps A's store intact",
-              state.get("owner") == a
+              (state.get("principal") or {}).get("handle") == a
+              and "owner" not in state
               and state.get("store", {}).get("tempo") == "120")
 
         # --- error states ---------------------------------------
         status, payload = _json(base, "POST", "/api/execute",
-                                {"seed": "   ", "owner": a})
+                                {"seed": "   ", "principal": a})
         check("empty arbitrary seed is a typed 403, not a crash",
               status == 403 and payload.get("ok") is False
               and payload.get("refusal_kind")
@@ -349,13 +382,13 @@ def run_all():
     finally:
         server.shutdown()
         server.server_close()
-        studio._ACTIVE_OWNER = saved_owner
-        for owner in OWNERS:
-            studio._PROGRAMS.pop(owner, None)
+        studio._ACTIVE_PRINCIPAL = saved_principal
+        for handle in PRINCIPALS:
+            studio._PROGRAMS.pop(handle, None)
             for key in [k for k in studio._EXECUTED_PIDS
-                        if k[0] == owner]:
+                        if k[0] == handle]:
                 studio._EXECUTED_PIDS.discard(key)
-            _cleanup(owner)
+            _cleanup(handle)
 
     print(f"GUI-API: {sum(1 for _, c in CHECKS if c)}/{len(CHECKS)} GREEN")
 

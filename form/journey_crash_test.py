@@ -69,11 +69,14 @@ written):
     generation (truncated/malformed JSON, N bytes on disk)") —
     the diagnosis standard the program member is held to below.
   - A first-ever session that creates + grows and quits with
-    NO explicit save leaves a nursery file holding proposals
-    and NO program file at all (quit does not save; the nursery
-    persists its own writes) — a legitimate program-produced
-    state, which is why nursery content alone can never be
-    treated as evidence of a destroyed envelope.
+    NO explicit save AUTOSAVES (Wave4-repl-ux: scripted quit
+    with unsaved work saves and says so), leaving a program
+    file holding the created units plus the nursery proposals;
+    only an explicit `quit discard` leaves the nursery-only
+    state (proposals, NO program file) — still a legitimate
+    program-produced state, which is why nursery content alone
+    can never be treated as evidence of a destroyed envelope.
+    Both arms are pinned as controls in this suite.
 
 DEFECTS found by this family's failing-first run (both fixed
 in this same section; repair note at the end of this
@@ -102,9 +105,10 @@ docstring):
      sealing saves the live pair first, so a generation can
      only exist if the program file existed. (Nursery content
      alone is NOT such evidence — grounded below, a first
-     session that grows before its first save legitimately
-     leaves proposals with no program file yet, and that flow
-     is pinned as a control in this suite.)
+     session that grows before its first save and explicitly
+     discards on quit (`quit discard`; plain scripted quit now
+     autosaves) legitimately leaves proposals with no program
+     file yet, and both flows are pinned as controls here.)
 
 REPAIR (this section, three seams, no other behavior change):
   - persist_rest._load_impl: the decode is wrapped in
@@ -634,9 +638,10 @@ def main():
     torn_owner = f"JCrashTorn{RUN}"
     ptr_owner = f"JCrashPtr{RUN}"
     fresh_owner = f"JCrashFresh{RUN}"
+    discard_owner = f"JCrashDiscard{RUN}"
     owners = (mid_owner, write_owner, write_ref, seal_owner,
               seal_ref, prog_owner, nurs_owner, torn_owner,
-              ptr_owner, fresh_owner)
+              ptr_owner, fresh_owner, discard_owner)
     for o in owners:
         cleanup(o)
     try:
@@ -646,7 +651,7 @@ def main():
         # verified-empty start).
         check("crash_isolation_boundary_clean_start",
               all(state_files(o) == [] for o in owners),
-              "no state files exist for any of the ten per-run "
+              "no state files exist for any of the eleven per-run "
               "owners before the sessions start")
 
         # ---------------- mid-session kill ---------------------
@@ -1016,27 +1021,54 @@ def main():
                   "narrowed sentence and the recovery offer")
         finally:
             write_bytes(prog_path, good_prog)
-        # Control for the refusal's boundary: the legitimate
-        # program-produced state that resembles it — a first
-        # session that grows before any save leaves proposals
-        # and no program file, and NO generation. It must still
-        # open (the D2 fresh arm), carrying its proposals.
+        # Autosave pin (Wave4-repl-ux, superseding the old
+        # "quit does not save; no program file" pin): a first
+        # session that creates + grows and quits with NO explicit
+        # save autosaves in a script and says so — the program
+        # file exists, the created units survive the restart,
+        # and the nursery proposals are carried.
         rc, out = run_repl(fresh_owner, [CA, CB, "grow ideas",
                                          "quit"])
-        no_prog_yet = not os.path.isfile(_path(fresh_owner))
+        prog_saved = os.path.isfile(_path(fresh_owner))
         rc2, out2 = run_repl(fresh_owner, ["status", "quit"],
                              load=True)
         s = snap(fresh_owner)
-        check("j12_fresh_owner_grow_before_save_still_opens",
+        check("j12_fresh_owner_quit_autosaves_and_reopens",
+              rc == 0 and prog_saved and rc2 == 0
+              and "Autosaved your work" in out
+              and set(s["units"]) == {"welcome", "alpha_stone",
+                                      "beta_stone"}
+              and len(s["props"]) >= 1,
+              f"a brand-new owner who grew before its first "
+              f"explicit save and quit in a script autosaved "
+              f"(program file present, units="
+              f"{sorted(s['units'])}, nursery holding "
+              f"{len(s['props'])} proposals) and reopens at the "
+              f"public path with work and proposals carried")
+        # Control for the refusal's boundary: the legitimate
+        # program-produced state that resembles it — a first
+        # session that grows before any save and explicitly
+        # discards on quit (`quit discard`, the only way to
+        # throw work away now) leaves proposals and no program
+        # file, and NO generation. It must still open (the D2
+        # fresh arm), carrying its proposals.
+        rc, out = run_repl(discard_owner, [CA, CB, "grow ideas",
+                                           "quit discard"])
+        no_prog_yet = not os.path.isfile(_path(discard_owner))
+        rc2, out2 = run_repl(discard_owner, ["status", "quit"],
+                             load=True)
+        s = snap(discard_owner)
+        check("j12_fresh_owner_quit_discard_still_opens",
               rc == 0 and no_prog_yet and rc2 == 0
               and set(s["units"]) == {"welcome"}
               and len(s["props"]) >= 1,
               f"a brand-new owner who grew before its first "
-              f"save (no program file, no generation, nursery "
-              f"holding {len(s['props'])} proposals) still "
-              f"opens at the public path with its proposals "
-              f"carried — the Defect-2 refusal fires only on "
-              f"the positive evidence of a sealed generation")
+              f"save and typed quit discard (no program file, "
+              f"no generation, nursery holding "
+              f"{len(s['props'])} proposals) still opens at "
+              f"the public path with its proposals carried — "
+              f"the Defect-2 refusal fires only on the positive "
+              f"evidence of a sealed generation")
         os.remove(nurs_path)
         try:
             rc, out = run_repl(torn_owner, ["status", "quit"],

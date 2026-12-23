@@ -4,8 +4,9 @@ Health: the 10 organs contracts.py traced with health_test=None
 get import+behavior smoke here. Ledger: receipts emitted only
 from real events (audit run, nursery/ringed records supplied by
 caller); organs without events named missing, never invented.
-Audit hand-off wired via organ_ledger; neuroevo stood down with
-receipt (mutates live forces; no autonomous wiring)."""
+Audit hand-off is NOT wired (organ_ledger is test-only, zero
+production importers); neuroevo stood down with receipt
+(mutates live forces; no autonomous wiring)."""
 import random
 
 TEN = ("audit", "eigen", "fourier", "gate", "linear_algebra",
@@ -73,10 +74,12 @@ def main():
         for n in TEN))
     rec("contracts_no_health_unknown", all(
         c["health_test"] for c in CONTRACTS.values()))
-    rec("audit_handoff_wired",
-        "organ_ledger" in (CONTRACTS["audit"]["handoff"] or ""))
-    rec("audit_ledger_real",
-        "organ_ledger" in (CONTRACTS["audit"]["ledger"] or ""))
+    rec("audit_handoff_unwired_honest",
+        CONTRACTS["audit"]["handoff"] is None
+        and "zero production importers" in CONTRACTS["audit"]["evidence"])
+    rec("audit_ledger_unknown_honest",
+        CONTRACTS["audit"]["ledger"] is None
+        and "ledger" in CONTRACTS["audit"]["unknown_factors"])
     rec("neuroevo_standdown_receipt",
         "stood-down" in (CONTRACTS["neuroevo"]["handoff"] or "")
         and "revisit" in CONTRACTS["neuroevo"]["evidence"])

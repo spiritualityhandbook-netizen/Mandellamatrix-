@@ -29,11 +29,13 @@ def _stood_down_handoff(module):
 
 # name: (handoff, health_test, ledger, evidence)
 _TRACED = {
- "audit": ("form.hcn.organ_ledger.run_audit_receipt",
+ "audit": (None,
    "form.hcn.organ_health_test",
-   "form.hcn.organ_ledger audit receipt via unified index",
-   "wired 2026-12-20 HCN completion; prior audit_log claim was "
-   "audit_logistic name substring, corrected"),
+   None,
+   "no production hand-off/ledger: form.hcn.organ_ledger."
+   "run_audit_receipt exists but has zero production importers "
+   "(test-only, stood-down half — Wave5 audit 06); earlier "
+   "'wired 2026-12-20' claim corrected, not restated"),
  "content": ("gate_discipline.gate_turn (internal stub)", "form.mandell.p11_satellites_test", None,
    "SenseIntake.ingest_content; no external prod caller, no ledger"),
  "ear": ("gate_discipline.gate_turn via ingest_content (stub)", "form.mandell.p11_satellites_test", None,

@@ -70,6 +70,38 @@ def main():
     check("derived_no_truth", whole["holds_truth"] is False
           and whole["mutations"] == 0)
 
+    # Wave5: verify_whole actually checks every hash it claims.
+    check("verify_unanchored_named",
+          verify_whole(whole, [r1, r2])["anchored"] is False
+          and "unkeyed" in verify_whole(whole, [r1, r2])["hash_check"])
+    forged_parent = dict(whole, parts_present=whole["parts_present"] + 1)
+    check("parent_tamper_named",
+          "parent_hash_diverged" in
+          verify_whole(forged_parent, [r1, r2])["divergences"])
+    check("extra_child_named",
+          any(d.startswith("extra_child:")
+              for d in verify_whole(parent, [r1, r2, r1])["divergences"])
+          or any(d.startswith("duplicate_child:")
+                 for d in verify_whole(parent, [r1, r2, r1])["divergences"]))
+    r3 = emit_receipt("dell:11", "execute", actor="uni",
+                      time="2026-12-20T03:00:00Z")
+    check("extra_distinct_child_named",
+          any(d.startswith("extra_child:")
+              for d in verify_whole(parent, [r1, r2, r3])["divergences"]))
+    check("child_hashes_divergence_named",
+          "child_hashes_diverged" in verify_whole(
+              dict(parent, child_hashes=["0" * 64]),
+              [r1, r2])["divergences"])
+    try:
+        compose("whole:x", [r1, r1]); check("compose_duplicate_refused", False)
+    except CompositionError:
+        check("compose_duplicate_refused", True)
+    try:
+        compose("whole:x", [{"hash": "abc"}])
+        check("compose_missing_id_refused", False)
+    except CompositionError:
+        check("compose_missing_id_refused", True)
+
     # Receipts flow into the unified index like every other ledger.
     idx = build_index({"compositional": [r1, r2]})
     check("index_queryable", len(query(idx, organ="nursery")) == 1

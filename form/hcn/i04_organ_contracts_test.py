@@ -16,8 +16,10 @@ def main():
     rec("unknown_explicit", all(
         (v is None or (isinstance(v,str) and v)) for c in CONTRACTS.values()
         for v in (c["handoff"], c["health_test"], c["ledger"])))
-    rec("audit_wired_neuroevo_stood_down",
-        "organ_ledger" in CONTRACTS["audit"]["handoff"]
+    rec("audit_unwired_neuroevo_stood_down",
+        CONTRACTS["audit"]["handoff"] is None
+        and CONTRACTS["audit"]["ledger"] is None
+        and "zero production importers" in CONTRACTS["audit"]["evidence"]
         and "stood-down" in CONTRACTS["neuroevo"]["handoff"])
     rec("nursery_complete_true", all(CONTRACTS["nursery"][k]
         for k in ("handoff","health_test","ledger")))
