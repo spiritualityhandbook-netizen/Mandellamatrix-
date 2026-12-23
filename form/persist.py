@@ -34,8 +34,14 @@ except ImportError:
     from form.avatar import Facing, Posture, Locomotion, Reach, Expression
     from form.open import Program, open_program
 
-_STATE_DIR = os.path.join(os.path.dirname(__file__), "state")
-os.makedirs(_STATE_DIR, exist_ok=True)
+from form.state_paths import state_dir as _resolved_state_dir
+
+# State lives outside the package ($MANDELLAMATRIX_STATE_DIR or
+# ~/.mandellamatrix/state); see form/state_paths.py. No directory
+# is created at import time; writers create it via atomic_write /
+# owner_state_lock, and launch.ensure_state_dir() migrates legacy
+# form/state copy-intact on first real run.
+_STATE_DIR = _resolved_state_dir()
 LEVEL = 7
 VERSION = 7
 
@@ -48,6 +54,13 @@ from form.persist_core_ii import (
 
 
 def _safe_owner(owner: str) -> str:
+    # Empty owner is a legacy namespace only (refused once a
+    # principal is registered; see form.principals.resolve_owner).
+    # Its file stem stays the historical "operator" for on-disk
+    # compatibility (program_operator.json / nursery_operator.json
+    # pair, pinned by critic_owner_collision_fixture_test): a file
+    # stem, not an identity or a default. Guest stems to "guest",
+    # distinct from the empty-owner stem.
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in owner) or "operator"
 
 

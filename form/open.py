@@ -134,7 +134,13 @@ class HistoryAdmissionRefusal(Exception):
 
 @dataclass
 class Program:
-    owner: str = "Operator"
+    # Identity (Wave2): owner is a registered principal (handle or
+    # unique display name, form.principals) or explicit guest.
+    # The default is guest, not a typed name. Unregistered owners
+    # are allowed only while no principal is registered yet
+    # (migration path) and hold no permissions; see
+    # form.principals.resolve_owner.
+    owner: str = "guest"
     matrix: Mandellamatrix = field(default_factory=Mandellamatrix)
     main: MainField = field(default_factory=MainField)
     enhance: EnhanceGate = field(default_factory=EnhanceGate)
@@ -286,9 +292,24 @@ class Program:
     auto_confirm_grow: bool = False
     # Owner-bound Mandell language {cells, customs}; None = never loaded/bound (form.mandell.language.bind)
     language: Optional[Dict[str, Any]] = field(default=None, repr=False, compare=False)
+    # Explicit-guest opt-in (kw-only so positional construction is
+    # unchanged); resolved identity is recorded in __post_init__.
+    guest: bool = field(default=False, kw_only=True)
+    principal_handle: Optional[str] = field(
+        default=None, init=False, repr=False, compare=False)
+    is_guest: bool = field(default=False, init=False, repr=False,
+                           compare=False)
+    identity_status: str = field(default="unregistered", init=False,
+                                 repr=False, compare=False)
 
     def __post_init__(self):
         assert_floor_intact()
+        from form.principals import resolve_owner
+        _identity = resolve_owner(self.owner, guest=bool(self.guest))
+        self.owner = _identity["owner"]
+        self.principal_handle = _identity["principal_handle"]
+        self.is_guest = _identity["is_guest"]
+        self.identity_status = _identity["identity_status"]
         # 72-34 / DD-12: live construction (no injected staged
         # nursery) must not read a colliding owner's state. If the
         # canonical program file for this owner's safe name is
@@ -2531,6 +2552,35 @@ class Program:
         return self.inspire.status()
 
 
+    def can(self, action: str, seat: Optional[str] = None) -> bool:
+        """Permission check via the principals registry.
+
+        Guest and unregistered (pre-registry migration) programs
+        hold no propose/check/merge/certify rights. With ``seat``,
+        checks that AI seat of this program's principal instead
+        of the human. Unknown seats/actions raise RegistryError.
+        """
+        if not getattr(self, "principal_handle", None):
+            from form.principals import ACTIONS, RegistryError
+            if action not in ACTIONS:
+                raise RegistryError("unknown action %r" % (action,))
+            return False
+        from form.principals import Registry
+        actor = (("seat", self.principal_handle, seat) if seat
+                 else ("human", self.principal_handle))
+        return Registry().can(actor, action)
+
+    def require(self, action: str,
+                seat: Optional[str] = None) -> bool:
+        """can() that raises RegistryError with a reason."""
+        if not self.can(action, seat=seat):
+            from form.principals import RegistryError
+            raise RegistryError(
+                "owner %r (identity: %s%s) may not %s"
+                % (self.owner, self.identity_status,
+                   (", seat %r" % seat) if seat else "", action))
+        return True
+
     def save(self, path: Optional[str] = None, *,
              reset: bool = False) -> str:
         from form.persist import save as persist_save
@@ -2563,9 +2613,10 @@ class Program:
         return start_live(self, port=port, background=True)
 
     @staticmethod
-    def load(owner: str = "Operator", path: Optional[str] = None) -> "Program":
+    def load(owner: str = "guest", path: Optional[str] = None,
+             guest: bool = False) -> "Program":
         from form.persist import load as persist_load
-        return persist_load(owner, path)
+        return persist_load(owner, path, guest=guest)
 
     def render(self) -> str:
         scores = self.scores()
@@ -2604,6 +2655,10 @@ class Program:
     def status(self) -> Dict[str, Any]:
         return {
             "owner": self.owner,
+            "principal_handle": getattr(self, "principal_handle", None),
+            "is_guest": bool(getattr(self, "is_guest", False)),
+            "identity_status": getattr(self, "identity_status",
+                                       "unregistered"),
             "floor": floor_status(),
             "truths": truths_status(),
             "avatar": self.avatar_status(),
@@ -2648,9 +2703,10 @@ class Program:
         return bool(v.get("in_view_ids") is not None and z.get("ok") and self.active_workshop == "matrix")
 
 
-def open_program(owner: str = "Operator", _nursery=None,
-                 _validation_only: bool = False) -> Program:
-    """Open a Program for ``owner``.
+def open_program(owner: str = "guest", _nursery=None,
+                 _validation_only: bool = False,
+                 guest: bool = False) -> Program:
+    """Open a Program for ``owner`` (registered principal or guest).
 
     ``_nursery`` is a private injection hook for generation-member staging:
     the provided Nursery is used instead of the owner's live nursery file,
@@ -2658,23 +2714,24 @@ def open_program(owner: str = "Operator", _nursery=None,
     """
     from form.mandell.core_i_recovery import _rollback_epochs
     if _nursery is None:
-        prog = Program(owner=owner)
+        prog = Program(owner=owner, guest=guest)
         # R6.3: record restoration epoch; pre-restoration instances
         # are stale for save purposes.
         from form.mandell.core_i_recovery import _epoch_key
-        prog._rollback_epoch = _rollback_epochs.get(_epoch_key(owner), 0)
+        prog._rollback_epoch = _rollback_epochs.get(
+            _epoch_key(prog.owner), 0)
         return prog
     prog = Program.__new__(Program)
     prog._init_nursery = _nursery
     prog._validation_only = _validation_only
     try:
-        prog.__init__(owner)
+        prog.__init__(owner, guest=guest)
     finally:
         try:
             del prog._init_nursery
         except AttributeError:
             pass
-    prog._rollback_epoch = _rollback_epochs.get(owner, 0)
+    prog._rollback_epoch = _rollback_epochs.get(prog.owner, 0)
     return prog
 
 
@@ -2684,7 +2741,7 @@ def smoke() -> bool:
     def rec(name, ok, detail=""):
         print(f"[{len(r)+1}] {name}: {'PASS' if ok else 'FAIL'}" + (f" | {detail}" if detail else ""))
         r.append(bool(ok))
-    p = open_program("Smoke")
+    p = open_program("guest:smoke")
     p.place("a", "AlphaIdea", words="one")
     rec("key remembered", p.keys.has_key("AlphaIdea"))
     p.set_lattice_size(14)

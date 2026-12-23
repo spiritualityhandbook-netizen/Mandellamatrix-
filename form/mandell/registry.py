@@ -6,7 +6,25 @@ Namespaces
   TERMINAL 100    Omega — bound / completion / terminal close
                   (Ace ruling 2026-12-21: Omega = Dell 100,
                   making 101 Dells, 00 Nova-100 Omega)
-  ADDRESS  101-999 reserved until DVS promotion
+  ADDRESS  101-999 FROZEN / reserved (see below)
+
+Honest count (Wave5, component audit 03 §1/§4): "101 Dells" is a
+registry count, not 101 equally substantive operators. Of 00-100,
+9 are MESSAGE_ONLY_BARE, 7 are OPERAND_THIN_ECHO, 2 are honest
+refusals (44 Bridge, 47 Embed), and only a subset has a typed
+signature. Those sets below are the machine-readable labels;
+registry_honesty_summary() derives the counts so docs cannot
+quietly drift from them. Never quote 101 without that breakdown.
+
+Freeze 101-999: no new Dell may be allocated, promoted, or made
+executable in 101-999. Historical aliases in
+address_space.RESERVED_DOMAIN stay RESERVED_NOT_ACTIVE labels
+only. validate_registry() enforces this (DELLS is exactly
+00-100; reserved keys stay inside 101-999 and never overlap)
+and runs at import, so adding Dell 101+ to DELLS breaks import
+loudly instead of silently expanding the language. Lifting the
+freeze is a deliberate registry change: update this docstring,
+validate_registry(), and the honesty summary together.
 """
 
 from __future__ import annotations
@@ -80,6 +98,9 @@ CORE_II_MAX = 99
 OMEGA_DELL = 100
 ACTIVE_MAX = 100
 ADDRESS_MAX = 999
+# Frozen address band: reserved labels only, never active Dells.
+FROZEN_ADDRESS_MIN = 101
+FROZEN_ADDRESS_MAX = ADDRESS_MAX
 
 NAMED = {
     "Bindell": 14,
@@ -447,3 +468,89 @@ def execution_standing(n: int) -> Dict[str, Any]:
     out.update(_operand_effect(addr))
     out["typed_debt_reason"] = _typed_debt_reason(addr)
     return out
+
+
+def validate_registry(dells=None, reserved=None):
+    """Registry validation: freeze + honesty-set invariants.
+
+    Returns a list of divergence strings (empty = valid). Defaults
+    validate the live DELLS / RESERVED_DOMAIN; explicit mappings
+    let tests prove a Dell 101+ allocation is refused without
+    mutating the live registry.
+    """
+    if dells is None:
+        dells = DELLS
+    if reserved is None:
+        from .address_space import RESERVED_DOMAIN
+        reserved = RESERVED_DOMAIN
+    errors = []
+    if not isinstance(dells, dict) or not isinstance(reserved, dict):
+        return ["registry_not_a_mapping"]
+    for n in list(dells) + list(reserved):
+        if isinstance(n, bool) or not isinstance(n, int):
+            errors.append(f"non_integer_dell_address:{n!r}")
+    active = {n for n in dells
+              if isinstance(n, int) and not isinstance(n, bool)}
+    frozen = sorted(n for n in active
+                    if FROZEN_ADDRESS_MIN <= n <= FROZEN_ADDRESS_MAX)
+    if frozen:
+        errors.append(
+            f"frozen_address_allocated:{frozen} "
+            "(101-999 are reserved labels, never active Dells)")
+    if active != set(range(ACTIVE_MAX + 1)):
+        errors.append(
+            "active_dells_not_exactly_0_to_100:"
+            f"missing={sorted(set(range(ACTIVE_MAX + 1)) - active)} "
+            f"extra={sorted(active - set(range(ACTIVE_MAX + 1)))}")
+    for n, row in dells.items():
+        if not isinstance(row, dict) or not row.get("name"):
+            errors.append(f"dell_row_missing_name:{n!r}")
+    reserved_keys = {n for n in reserved
+                     if isinstance(n, int) and not isinstance(n, bool)}
+    outside = sorted(n for n in reserved_keys
+                     if not FROZEN_ADDRESS_MIN <= n <= FROZEN_ADDRESS_MAX)
+    if outside:
+        errors.append(f"reserved_alias_outside_frozen_band:{outside}")
+    overlap = sorted(active & reserved_keys)
+    if overlap:
+        errors.append(f"reserved_alias_also_active:{overlap}")
+    for label, members in (("MESSAGE_ONLY_BARE", MESSAGE_ONLY_BARE),
+                           ("OPERAND_THIN_ECHO", OPERAND_THIN_ECHO),
+                           ("HONEST_REFUSALS", HONEST_REFUSALS)):
+        stray = sorted(set(members) - set(range(ACTIVE_MAX + 1)))
+        if stray:
+            errors.append(f"{label}_outside_active_range:{stray}")
+    return errors
+
+
+def registry_honesty_summary():
+    """Derived standing breakdown that must travel with "101".
+
+    Counts come from the label sets above (and the signature
+    registry), never hand-typed, so a Dell entering/leaving a set
+    changes the published breakdown automatically.
+    """
+    from .signatures import has_signature
+    typed = sum(1 for n in range(ACTIVE_MAX + 1) if has_signature(n))
+    return {
+        "registered_dells": ACTIVE_MAX + 1,
+        "range": "00-100",
+        "message_only_bare": sorted(MESSAGE_ONLY_BARE),
+        "message_only_bare_count": len(MESSAGE_ONLY_BARE),
+        "operand_thin_echo": sorted(OPERAND_THIN_ECHO),
+        "operand_thin_echo_count": len(OPERAND_THIN_ECHO),
+        "honest_refusals": sorted(HONEST_REFUSALS),
+        "honest_refusal_count": len(HONEST_REFUSALS),
+        "typed_signature_count": typed,
+        "untyped_count": (ACTIVE_MAX + 1) - typed,
+        "frozen_address_range": "101-999",
+        "frozen_address_standing": "RESERVED_NOT_ACTIVE",
+    }
+
+
+# Enforced, not just documented: a frozen-band allocation or a
+# broken active range fails import instead of shipping quietly.
+_REGISTRY_ERRORS = validate_registry()
+if _REGISTRY_ERRORS:
+    raise RuntimeError(
+        "mandell registry invalid: " + "; ".join(_REGISTRY_ERRORS))

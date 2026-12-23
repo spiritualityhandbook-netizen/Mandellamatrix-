@@ -15,8 +15,8 @@ This suite makes coverage itself a checked contract:
    an intended regress entry (LIST ∪ discovery) or listed in
    ALLOWLIST below with a recorded reason.
 2. Discovery covers the plural ``*_tests.py`` suffix directly.
-3. ``form.invariants`` is registered (a production module whose
-   smoke() is evidence; only LIST can carry it).
+3. ``form.invariants`` is dispositioned: registered if present,
+   unregistered if excluded (never phantom, never unrun-shipped).
 4. Every intended entry names a module file that exists on disk
    (no phantom registrations).
 5. ALLOWLIST hygiene: an allowlisted module must exist and must NOT
@@ -55,7 +55,6 @@ from form import regress  # noqa: E402
 # file path); registering them as standalone suites would run them
 # outside the parent context that gives their checks meaning.
 ALLOWLIST = {
-    "form.track_d_td1_r2_child": "child process support for the registered track_d_td1_r2 suite",
     "form.mandell.r61_child": "child process support for the registered r61 suite",
     "form.mandell.r62_child": "child process support spawned by path from r62_docking_test",
     "form.mandell.r64_child": "child process support for the registered r64 suites",
@@ -101,22 +100,20 @@ ALLOWLIST.update(SPEC_EXCLUSIONS)
 # cross-reference / observation receipt rather than evidence.
 # Sites that could carry a real condition were fixed instead.
 VACUOUS_EXEMPTIONS = {
-    ("form/census_standdown_test.py", 72, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/census_standdown_test.py", 105, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/checkpoint_generation_stress_test.py", 183, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/critic_checkpoint_seal_fixture_test.py", 214, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/critic_checkpoint_seal_fixture_test.py", 226, "recorder_true"): 'conditional-branch record: typed-refusal branch satisfies (a); the else branch runs the real accounted-set check',
     ("form/critic_checkpoint_seal_fixture_test.py", 261, "recorder_true"): 'conditional-absence record: no incomplete snapshot exists to restore; the else branch runs the real byte-preservation check',
-    ("form/daf09_timeout_tree_test.py", 390, "recorder_true"): 'try-body no-crash record: the except branch records FAIL for the same check',
-    ("form/dag_edge_ledger_test.py", 118, "recorder_true"): 'guard-else record: missing ledger records FAIL and returns above; reaching here proves the file loaded',
+    ("form/daf09_timeout_tree_test.py", 427, "recorder_true"): 'try-body no-crash record: the except branch records FAIL for the same check',
     ("form/dock/u3a_grant_store_test.py", 224, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/fi012_row9_label_test.py", 89, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/fi012_row9_label_test.py", 104, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/fi012_row9_label_test.py", 120, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/gate_reconciliation_test.py", 162, "recorder_true"): 'branch record: the opposite branch records FAIL for the same check',
     ("form/hcn/i01_census_test.py", 80, "recorder_true"): 'except-branch record: reaching it proves the expected CensusError fired; the no-raise and wrong-exception paths record FAIL',
     ("form/hcn/compositional_ledger_test.py", 44, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/hcn/compositional_ledger_test.py", 48, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
+    ("form/hcn/compositional_ledger_test.py", 98, "recorder_true"): 'except-branch record: reaching it proves the expected CompositionError fired; the no-raise path records FAIL',
+    ("form/hcn/compositional_ledger_test.py", 103, "recorder_true"): 'except-branch record: reaching it proves the expected CompositionError fired; the no-raise path records FAIL',
     ("form/hcn/i02_heartbeat_test.py", 40, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/hcn/i03_anatomy_ledger_test.py", 41, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/hcn/i03_anatomy_ledger_test.py", 77, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
@@ -125,9 +122,9 @@ VACUOUS_EXEMPTIONS = {
     ("form/hcn/ledger_query_test.py", 45, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/hcn/ledger_query_test.py", 50, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/hcn/ledger_query_test.py", 55, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/hcn/organ_health_test.py", 112, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/hcn/organ_health_test.py", 117, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/journey_views_test.py", 659, "recorder_true"): 'conditional-absence receipt: Muse Space absent at this head; the present branch runs the real provenance contract',
+    ("form/hcn/organ_health_test.py", 115, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
+    ("form/hcn/organ_health_test.py", 120, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
+    ("form/journey_views_test.py", 680, "recorder_true"): 'conditional-absence receipt: Muse Space absent at this head; the present branch runs the real provenance contract',
     ("form/lattice_modules_restore_test.py", 417, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/lattice_modules_restore_test.py", 437, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/lattice_modules_restore_test.py", 496, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
@@ -192,9 +189,6 @@ VACUOUS_EXEMPTIONS = {
     ("form/mandell/wo51_adversarial_test.py", 222, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/mandell/wo51_adversarial_test.py", 250, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
     ("form/mandell/wo51_adversarial_test.py", 288, "recorder_true"): 'except-branch record: reaching it proves the expected refusal/exception fired; the no-raise path records FAIL',
-    ("form/muse_space_test.py", 164, "recorder_true"): 'import-guard record: import failure records FAIL and returns above',
-    ("form/muse_space_test.py", 271, "recorder_true"): 'import-guard record: import failure records FAIL and returns above',
-    ("form/muse_space_views_pin_test.py", 151, "recorder_true"): 'import-guard record: import failure records FAIL and returns above',
     ("form/p0s_restore_refusal_test.py", 251, "recorder_true"): 'conditional-branch record: refused load has nothing to resave; the else branch runs the real resave check',
     ("form/part6_unknowns_probe_test.py", 141, "recorder_true"): 'observation record: measured hardened entry-point set printed above; measurement, not a contract',
     ("form/r19sib_count_door_test.py", 130, "recorder_true"): 'try-body no-crash record: the except branch records FAIL for the same check',
@@ -256,7 +250,12 @@ def smoke() -> bool:
     rec("discovery_covers_plural_tests_suffix", plural <= discovered,
         f"missing={sorted(plural - discovered)}")
 
-    rec("invariants_registered", "form.invariants" in intended)
+    # form.invariants was excluded from staging as a vacuous
+    # instrument (COMPONENT_AUDIT_FORM); disposition is either
+    # registered-and-present or absent-and-unregistered, never a
+    # phantom registration or an unrun shipped module.
+    rec("invariants_dispositioned",
+        ("form.invariants" in intended) == ("form.invariants" in disk))
 
     phantom = sorted(m for m in intended if m not in disk)
     rec("no_phantom_registrations", not phantom, f"phantom={phantom}")
