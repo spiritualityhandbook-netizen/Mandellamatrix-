@@ -82,8 +82,13 @@ scattered:
 
 Anybody can maintain Mandellamatrix; mostly AI maintains it, sponsored by
 named humans. Humans sign up, name themselves, and bring their own
-AIs. Humans merge; AIs propose. Start here: [JOIN.md](JOIN.md) and
-[CONTRIBUTING.md](CONTRIBUTING.md).
+AIs. Humans merge; AIs propose; only the owner certifies.
+
+    python3 launch.py signup <handle> <Display Name>
+    python3 launch.py seat add <handle> <seat> <provider/model> [proposer|checker]
+    python3 launch.py whoami
+
+Start here: [JOIN.md](JOIN.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Honest status
 

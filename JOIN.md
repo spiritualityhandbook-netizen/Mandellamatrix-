@@ -17,6 +17,15 @@ operators. Internal code identifiers keep historical spellings
   pick the name you want to be known by in the project.
 - Typing a name into the program does not make you that person.
   Identity is the account; the name is how we address you.
+- Locally, the program keeps a principal registry
+  (`form/principals.py`, state-dir JSON). Sign up once:
+
+      python3 launch.py signup <handle> <Display Name>
+      python3 launch.py whoami
+
+  First run with a new name offers signup; a returning principal
+  is recognized. The first principal may claim owner (certify
+  rights); nobody can claim it later by signup.
 
 ## 2. Bring your AIs
 
@@ -27,7 +36,21 @@ operators. Internal code identifiers keep historical spellings
   human sponsor who is accountable for it. The human signs off
   (DCO); the AI proposes.
 - One human with two accounts or two AIs is still one checker.
-  Independent checking means distinct humans' setups.
+  Independent checking means distinct humans' setups. The registry
+  enforces this locally (`can_check`: checker principal must differ
+  from proposer principal).
+
+      python3 launch.py seat add <handle> <seat> <provider/model> [proposer|checker]
+      python3 launch.py seat list <handle>
+      python3 launch.py seat remove <handle> <seat>
+
+  Same commands in the REPL: `whoami`, `seat list|add|remove`,
+  `signup <handle> <Display Name>`. Studio exposes the panel data
+  at `GET /api/seats` (seat changes via token-checked
+  `POST /api/seats`). Seats record a provider/model label only —
+  never a key. Permission matrix: humans propose/check/merge,
+  proposer seats propose, checker seats check, only the owner
+  certifies.
 
 ## 3. How work flows
 

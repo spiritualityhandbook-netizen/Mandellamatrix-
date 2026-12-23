@@ -52,6 +52,7 @@ Find capability by goal (type help <category> for exact syntax)
   help look       look, page, zoom — inspect
   help dell       Mandell/Dell execution — run capabilities
   help system     modes, visual, tutorial — configure
+  whoami · seat list|add|remove — you and your AIs (JOIN.md)
 
   help more       full command reference (all commands)
 """.strip()
@@ -1995,6 +1996,75 @@ def _handle_containment_command(p: Program, raw_line: str) -> bool:
     return True
 
 
+
+def _front_door_repl(p: Program, raw_line: str) -> None:
+    """whoami / seat / signup — the principal registry in plain words."""
+    from form.principals import Registry, RegistryError
+    reg = Registry()
+    parts = raw_line.strip().split()
+    verb = parts[0].lower() if parts else ""
+    try:
+        if verb == "signup":
+            if len(parts) < 3:
+                _say("Usage: signup <handle> <Display Name>")
+                return
+            principal = reg.signup(parts[1], " ".join(parts[2:]),
+                                   claim_owner=not reg.principals())
+            _say("Signed up: %s (%s)%s" % (
+                principal["display_name"], principal["handle"],
+                " — owner" if principal["is_owner"] else ""))
+            return
+        if verb == "whoami":
+            me = reg.get(getattr(p, "owner", ""))
+            if me is None:
+                _say("You are running as %r, not a registered principal. "
+                     "Sign up: signup <handle> <Display Name>"
+                     % getattr(p, "owner", "Operator"))
+            else:
+                _say("%s (%s)%s — %d AI seat(s). Humans merge, AIs "
+                     "propose, only the owner certifies." % (
+                         me["display_name"], me["handle"],
+                         " [owner]" if me["is_owner"] else "",
+                         len(me["seats"])))
+            for principal in reg.principals():
+                _say("  %s (%s)%s" % (principal["display_name"],
+                                      principal["handle"],
+                                      " [owner]" if principal["is_owner"]
+                                      else ""))
+            return
+        # seat list | seat add <seat> <provider/model> [role] |
+        # seat remove <seat>   (acts on your own principal record)
+        me = reg.get(getattr(p, "owner", ""))
+        if me is None:
+            _say("Sign up first: signup <handle> <Display Name>, then "
+                 "relaunch with your handle.")
+            return
+        sub = parts[1].lower() if len(parts) > 1 else "list"
+        if sub == "list":
+            seats = reg.seats(me["handle"])
+            if not seats:
+                _say("No AI seats yet. Add one: seat add <name> "
+                     "<provider/model> [proposer|checker]")
+            for seat in seats:
+                _say("  seat %s: %s (%s)" % (seat["name"],
+                                             seat["provider_model"],
+                                             seat["role"]))
+        elif sub == "add" and len(parts) >= 4:
+            seat = reg.add_seat(me["handle"], parts[2], parts[3],
+                                parts[4] if len(parts) > 4 else "proposer")
+            _say("Seat added: %s (%s, %s)" % (seat["name"],
+                                              seat["provider_model"],
+                                              seat["role"]))
+        elif sub == "remove" and len(parts) >= 3:
+            seat = reg.remove_seat(me["handle"], parts[2])
+            _say("Seat removed: %s" % seat["name"])
+        else:
+            _say("Usage: seat list | seat add <name> <provider/model> "
+                 "[proposer|checker] | seat remove <name>")
+    except RegistryError as exc:
+        _say("Refused: %s" % exc)
+
+
 def _execute_intent(p: Program, intent, raw_line: str = "", _normalized: bool = False,
                   interaction_id: Optional[str] = None) -> Program:
     # MPC-008: macro-definition capability is not established. A request to
@@ -2155,6 +2225,11 @@ def _execute_intent(p: Program, intent, raw_line: str = "", _normalized: bool = 
 
     if lower in ("tutorial", "start", "walkthrough"):
         return _run_tutorial(p)
+
+    if lower == "whoami" or lower == "seat" or lower.startswith("seat ") \
+            or lower.startswith("signup "):
+        _front_door_repl(p, raw_line)
+        return p
 
     if lower in ("help", "?"):
         print()

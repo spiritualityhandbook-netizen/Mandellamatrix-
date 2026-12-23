@@ -15,7 +15,7 @@ If that model sounds good to you, welcome — human, plus whichever AIs you work
 Before your first PR:
 
 1. **Pick your name.** A chosen name or handle you'll consistently use here, tied to your GitHub account. This is your seat — the unit of accountability. Persona names (Director, Keeper, Nova, …) are *roles* anyone's AI might play; they are not identities and cannot hold a seat, check a PR, or own a decision.
-2. **Register your seat** with a small PR (or, until the principals registry lands, by stating it in your first PR description and asking the shepherd to record it): your name, GitHub account, and the AI tools/model families you work through (e.g. "Claude family via Claude Code," "GPT family," "local model," or "no AI — I check by hand"). Update it when your setup changes; your checker eligibility (§3) depends on it being accurate.
+2. **Register yourself and your seats.** Locally: `python3 launch.py signup <handle> <Display Name>` then `python3 launch.py seat add <handle> <seat> <provider/model> [proposer|checker]` (registry: `form/principals.py`; checker must be a distinct principal from the proposer — the Sybil rule). For the public record, also state it in your first PR description: your name, GitHub account, and the AI tools/model families you work through (e.g. "Claude family via Claude Code," "GPT family," "local model," or "no AI — I check by hand"). Update it when your setup changes; your checker eligibility (§3) depends on it being accurate.
 3. **Label your AIs with `via:`.** Anything your AI writes, checks, or proposes carries your name: `via: <your-name>` plus the model family. Examples:
    - Commit/PR text: `Proposer: Sam via: Claude (Anthropic)`
    - Checker verdict: `checker: Sam via: GPT (OpenAI) | PASS`

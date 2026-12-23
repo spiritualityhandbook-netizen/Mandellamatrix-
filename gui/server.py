@@ -472,6 +472,14 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/dells":
                 self._send_json({"ok": True, "dells": _dells_payload()})
                 return
+            if path == "/api/seats":
+                # AI Seats panel data: registered principals + seats.
+                # Read-only here; seat changes go through POST below
+                # (session-token checked like every POST /api/*).
+                from form.principals import Registry as _Registry
+                self._send_json({"ok": True,
+                                 "principals": _Registry().principals()})
+                return
             if path == "/api/state":
                 owner = self._owner_from(query)
                 with _LOCK:
@@ -818,6 +826,37 @@ class _Handler(BaseHTTPRequestHandler):
                          "error": "%s; nothing ran, refusing "
                                   "unlocked" % exc},
                         status=503)
+                return
+            if path == "/api/seats":
+                # Seat CRUD for a registered principal. Body:
+                # {"action": "add"|"remove", "handle": ..., "seat": ...,
+                #  "provider_model": ..., "role": "proposer"|"checker"}
+                from form.principals import Registry as _Registry
+                from form.principals import RegistryError as _RErr
+                reg = _Registry()
+                try:
+                    if body.get("action") == "add":
+                        seat = reg.add_seat(
+                            str(body.get("handle", "")),
+                            str(body.get("seat", "")),
+                            str(body.get("provider_model", "")),
+                            str(body.get("role", "proposer")))
+                    elif body.get("action") == "remove":
+                        seat = reg.remove_seat(
+                            str(body.get("handle", "")),
+                            str(body.get("seat", "")))
+                    else:
+                        self._send_json(
+                            {"ok": False,
+                             "error": "action must be add or remove"},
+                            status=400)
+                        return
+                except _RErr as exc:
+                    self._send_json({"ok": False, "error": str(exc)},
+                                    status=400)
+                    return
+                self._send_json({"ok": True, "seat": seat,
+                                 "principals": reg.principals()})
                 return
             if path == "/api/owner":
                 global _ACTIVE_OWNER
