@@ -1,0 +1,26 @@
+# Mandellamatrix — prerelease packaging skeleton.
+# The core is standard-library only; there are no runtime dependencies.
+# This file is the single version authority going forward. The wheel
+# allowlist and console entry point land with the packaging phase;
+# until then the supported entry is: python3 launch.py YourName
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mandellamatrix"
+version = "0.5.0a1"
+description = "Prerelease, public and experimental: a local-first idea environment with Mandell, a structured language for thinking with a computer and AI — AI proposals stay pending until a human confirms."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }  # CC BY-SA 4.0 data carve-out: see NOTICE
+dependencies = []
+
+# Single CLI entry (planned): one argparse front door replacing the
+# current launch.py / python -m form split. Wired when the CLI
+# unification lands; do not rely on it in prerelease.
+# [project.scripts]
+# mandellamatrix = "form.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["form*", "gui*"]

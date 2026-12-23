@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-token" content="__STUDIO_TOKEN__">
+<title>Mandellamatrix Studio</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="transport">
+  <div class="brand"><span class="omega">Ω</span> DELLMATRIX <span class="studio">STUDIO</span></div>
+  <div class="transport-center">
+    <span id="status-led" class="led led-idle" title="engine status"></span>
+    <span id="status-text" class="status-text">connecting…</span>
+  </div>
+  <div class="transport-right">
+    <label class="owner-label" for="owner-input">OWNER</label>
+    <input id="owner-input" type="text" value="Operator" spellcheck="false">
+    <button id="owner-apply" class="btn btn-ghost">Open</button>
+  </div>
+</header>
+
+<main id="layout">
+  <aside id="rack-panel" class="panel">
+    <div class="panel-head">
+      <span class="panel-title">DELL RACK</span>
+      <input id="rack-search" type="text" placeholder="search dells…" spellcheck="false">
+    </div>
+    <div id="rack"></div>
+  </aside>
+
+  <section id="center-panel">
+    <nav id="view-tabs">
+      <button class="tab tab-active" data-view="studio">Studio</button>
+      <button class="tab" data-view="growth">Growth</button>
+      <button class="tab" data-view="console">Console</button>
+    </nav>
+
+    <div id="view-studio" class="view">
+      <div class="panel canvas-panel">
+        <div class="panel-head"><span class="panel-title">FLOW CANVAS</span>
+          <span id="canvas-hint" class="hint">your thought, moving through the flower</span>
+          <span id="canvas-verdict" class="verdict verdict-hidden"></span></div>
+        <div id="geometry"></div>
+        <div id="chain"></div>
+      </div>
+      <div class="panel english-panel">
+        <div class="panel-head"><span class="panel-title">SAY IT IN ENGLISH</span>
+          <span class="hint">you speak English · the seed below is the AI chain of thought, shown so you can inspect it</span></div>
+        <div class="english-bar">
+          <input id="english-input" type="text" autocomplete="off"
+            placeholder="e.g. create a business plan, then nurture it, then show it">
+          <button id="english-btn" class="btn btn-run">▶ THINK IT THROUGH</button>
+          <button id="run-proposal-btn" class="btn btn-run" style="display:none">▶ RUN PROPOSAL</button>
+        </div>
+        <div class="english-examples-bar">
+          <select id="english-examples" class="examples">
+            <option value="">Try saying… (fills the English box, runs nothing)</option>
+            <option value="create a business plan, then nurture it, then show it">create a business plan, then nurture it, then show it</option>
+            <option value="I want to map my dreams">I want to map my dreams</option>
+            <option value="set tempo to 120">set tempo to 120</option>
+            <option value="what is tempo?">what is tempo?</option>
+            <option value="show it">show it</option>
+            <option value="count">count</option>
+            <option value="what changed?">what changed?</option>
+          </select>
+        </div>
+        <div id="english-reading" class="english-reading"></div>
+        <div class="dock-bar">
+          <span class="hint">AI DOCK — paste a free Gemini key once; the docked AI proposes chains, you stay sovereign</span>
+          <input id="ai-key-input" type="password" autocomplete="off" placeholder="Gemini API key">
+          <button id="ai-key-btn" class="btn btn-ghost">Dock AI</button>
+        </div>
+      </div>
+      <div class="panel representations-panel">
+        <div class="panel-head"><span class="panel-title">WAYS TO SEE IT</span>
+          <span class="hint">every way Mandellamatrix can picture a thought — pick one, it only looks, it runs nothing</span></div>
+        <div id="representations" class="representations"></div>
+        <pre id="representation-view" class="representation-view">Pick a way of seeing above.</pre>
+      </div>
+      <div class="panel editor-panel">
+        <div class="panel-head"><span class="panel-title">AI CHAIN OF THOUGHT (SEED)</span>
+          <span class="hint">inspectable trace only — you never write this</span></div>
+        <div class="editor-wrap">
+          <pre id="seed-highlight" aria-hidden="true"><code id="seed-highlight-code"></code></pre>
+          <textarea id="seed-editor" rows="3" readonly spellcheck="false"
+            placeholder="The AI chain of thought will appear here — a read-only trace you can inspect. You never write this."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div id="view-growth" class="view view-hidden">
+      <div class="panel growth-panel">
+        <div class="panel-head"><span class="panel-title">GROWTH FIELD</span>
+          <span class="hint">click a plant to inspect its proven facts in the inspector</span>
+          <button id="growth-refresh" class="btn btn-ghost">Refresh</button></div>
+        <div id="growth"></div>
+      </div>
+    </div>
+
+    <div id="view-console" class="view view-hidden">
+      <div class="panel console-panel">
+        <div class="panel-head"><span class="panel-title">CONSOLE</span>
+          <span class="hint">each run ends with a one-line summary from its real receipts · click a run line to show its chain trace — it does not run</span>
+          <button id="console-clear" class="btn btn-ghost">Clear console</button></div>
+        <pre id="console-log"></pre>
+        <div class="panel-head"><span class="panel-title">PROGRAM HISTORY — LATEST</span></div>
+        <pre id="history-tail">(no program history yet)</pre>
+      </div>
+    </div>
+  </section>
+
+  <aside id="right-dock">
+    <div class="panel" id="inspector-panel">
+      <div class="panel-head"><span class="panel-title">INSPECTOR</span></div>
+      <div id="inspector"><p class="dim">Select a Dell in the rack to inspect it, or say something in English.</p></div>
+    </div>
+    <div class="panel" id="store-panel">
+      <div class="panel-head"><span class="panel-title">STORE</span>
+        <span class="hint">click a row to ask about its key in English — fills the box, runs nothing</span>
+        <span id="store-count" class="hint"></span></div>
+      <div id="store"></div>
+    </div>
+  </aside>
+</main>
+
+<footer id="receipts-panel" class="panel">
+  <div class="panel-head"><span class="panel-title">RECEIPTS</span>
+    <span class="hint">every run this session — newest first · click a receipt to show its chain trace (does not run it)</span></div>
+  <div id="receipts"><p class="dim">No runs yet. Your executions will land here with their receipts.</p></div>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
