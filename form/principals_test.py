@@ -109,5 +109,12 @@ def main() -> int:
     return 0 if passed == len(RESULTS) else 1
 
 
+
+def smoke() -> bool:
+    """Regress entry (form.regress): True iff every check passes."""
+    RESULTS.clear()
+    return main() == 0
+
+
 if __name__ == "__main__":
     raise SystemExit(main())

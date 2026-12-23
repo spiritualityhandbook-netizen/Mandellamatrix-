@@ -7,13 +7,25 @@
     python -m form.regress --passk ENTRY K  # run ONE entry K times, fresh copy per run (pass^k reliability)
     python -m form.regress --help       # usage only (exit 0, no entry runs); any bad argument exits 2 unrun
 
-Each entry "module[:function]" (default function: smoke) runs in its own process:
-    python -B -c "r = getattr(importlib.import_module(M), F)(); print(<per-run token> if r is True ...); sys.exit(...)"
-All entries of one invocation run in ONE private temporary copy of the source tree (fresh form/state, no
-writes to the checkout); --twice reuses that copy for the second pass. The copy is removed afterwards.
+Each entry "module[:function]" (default function: smoke) runs in its own process. The child wrapper
+emits exactly one structured verdict line after the function returns:
+    REGRESS_ENTRY_VERDICT_JSON {"entry": ..., "returned": true|false|"other", "token": "<per-run token>"}
+and exits 0 only when the function returned True. All entries of one invocation run in ONE private
+temporary copy of the source tree (no writes to the checkout); --twice reuses that
+copy for the second pass. The copy is removed afterwards. State isolation: state
+lives outside the package (form/state_paths.py), so each copy gets a FRESH empty
+state directory beside it and every child runs with
+MANDELLAMATRIX_STATE_DIR=<that dir> (overriding any inherited value; an explicit
+env dir also suppresses legacy form/state migration). Entries of one invocation
+share that state (--twice second pass included, to expose coupling); --passk
+gets a fresh copy AND fresh state per run; a direct run_entry() call without an
+explicit state_dir gets its own fresh temporary state dir, removed afterwards.
 
-Entry GREEN only if: rc == 0 AND the function returned True (token printed after return) AND the last "n/m" count printed has m > 0 and
-n == m AND no traceback was emitted. Run GREEN only if the list is non-empty, has no duplicate
+Entry GREEN only if: rc == 0 AND exactly one verdict JSON line carries this run's token and
+"returned": true. Printed "n/m" counts are informational only and are NOT scraped for the verdict
+(Wave1-tests structured-verdict protocol; suites contractually return an honest bool). The CLI also
+prints a final REGRESS_VERDICT_JSON {...} line; the process exit code is 0 GREEN / 1 RED / 2 usage.
+Run GREEN only if the list is non-empty, has no duplicate
 (normalized) entries, covers every intended entry (LIST + every form/**/*_test.py), and every entry
 executed GREEN. Anything else is RED (exit 1).
 """
@@ -21,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import json
 import os
 import re
 import secrets
@@ -790,13 +803,11 @@ LIST = [
     # (GP-E27): derived J-01..J-25 harness board + file-06 packet
     # grade law; read-only, never certifies.
     "form.grand_sync_rehearsal_test:smoke",
-    # Q10-08 ops tests registration: ops/swarm suites live outside
-    # form/ (test_*.py prefix) and ran nowhere in the regress; they
-    # are registered here and regress_coverage accounts for every
-    # ops test-like file so a new one cannot silently go unrun.
-    "ops.swarm.tests.test_harness:smoke",
-    "ops.swarm.tests.test_modes:smoke",
-    "ops.swarm.tests.test_susx100:smoke",
+    # Q10-08 ops/swarm suites were registered here in the former
+    # repo; ops/ is excluded from this staging snapshot, so those
+    # registrations were phantoms and are removed (Wave1-tests).
+    # regress_coverage still accounts for any ops test-like file
+    # that reappears on disk.
     # M-04 Director ruling C (receipt 7949402733): Guard BLOCK
     # halts '>' successors, Assert FAIL advisory; Checker-B
     # M-07 directive trailing-flow refusal.
@@ -804,11 +815,23 @@ LIST = [
     # QD-1 quadratic dynamics classifier + QD-2..5 read-only instruments
     # (plan QUADRATIC_DYNAMICS_CORE_PLAN_2026-12-21, former-repo PR 607 placement).
     "form.dell_matrix.quadratic_dynamics_test:smoke",
+    # Final-integration-B: principal registry / identity / seats /
+    # design-token / REPL-UX / structured-verdict suites. All live
+    # under form/ (seats moved from gui/, gui/seats_panel_test.py is
+    # a shim, the english_dock precedent) so discovery + the
+    # coverage census register them; explicit here because run()
+    # executes LIST and refuses omitted intended entries.
+    "form.principals_test:smoke",
+    "form.identity_core_test:smoke",
+    "form.regress_verdict_test:smoke",
+    "form.dell_matrix.design_tokens_test:smoke",
+    "form.seats_panel_test:smoke",
+    "form.repl_ux_wave4_test:smoke",
 ]
 
 TIMEOUT_S = 900
 COPY_MARKER = ".dm_regress_copy"  # written into every private copy; run() refuses a copy as its src
-_NM = re.compile(r"(\d+)\s*/\s*(\d+)")
+VERDICT_PREFIX = "REGRESS_ENTRY_VERDICT_JSON "
 _SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv"}
 
 
@@ -849,6 +872,8 @@ def intended_entries(src: str = ROOT) -> List[str]:
 
 def _copy_tree(src: str) -> str:
     dst = tempfile.mkdtemp(prefix="dm_regress_")
+    # Legacy in-package state is excluded from the copy: it is user
+    # data, not source, and must never seed (or be mutated by) a run.
     state = os.path.join(src, "form", "state")
 
     def ignore(d, names):
@@ -860,6 +885,10 @@ def _copy_tree(src: str) -> str:
     work = os.path.join(dst, "src")
     shutil.copytree(src, work, ignore=ignore, symlinks=True)
     open(os.path.join(work, COPY_MARKER), "w").close()  # every regression copy is identifiable
+    # Fresh, empty state dir beside the copy (never the checkout's
+    # legacy form/state, never ~/.mandellamatrix/state): children
+    # get it via MANDELLAMATRIX_STATE_DIR, and it dies with dst.
+    os.makedirs(os.path.join(dst, "state"), exist_ok=True)
     return dst
 
 
@@ -1208,7 +1237,7 @@ def _runner_line() -> str:
 
 
 def _capture_block(entry: str, label: str, why: str, stdout: str,
-                   stderr: str, cwd: str) -> str:
+                   stderr: str, state_dir: str) -> str:
     why_safe = why.split(" err=")[0]  # verdict fields only, no stderr tail
     lines = [f"REGRESS-CAPTURE-BEGIN entry={entry} pass={label or '-'} {why_safe}"]
     ids = []
@@ -1223,7 +1252,6 @@ def _capture_block(entry: str, label: str, why: str, stdout: str,
         f"child: stdout_lines={len(stdout.splitlines())} "
         f"stderr_lines={len(stderr.splitlines())} "
         f"traceback={'yes' if 'Traceback (most recent call last)' in (stdout + stderr) else 'no'}")
-    state_dir = os.path.join(cwd, "form", "state")
     try:
         count, total, capped = 0, 0, False
         with os.scandir(state_dir) as it:
@@ -1256,9 +1284,9 @@ def _capture_dir() -> Tuple[str, bool]:
 
 
 def _emit_capture(entry: str, label: str, why: str, stdout: str,
-                  stderr: str, cwd: str) -> None:
+                  stderr: str, state_dir: str) -> None:
     try:
-        block = _capture_block(entry, label, why, stdout, stderr, cwd)
+        block = _capture_block(entry, label, why, stdout, stderr, state_dir)
     except Exception as exc:  # capture must never break the harness
         block = (f"REGRESS-CAPTURE-BEGIN entry={entry} pass={label or '-'} "
                  f"{why.split(' err=')[0]}\ncapture error: {exc.__class__.__name__}\n"
@@ -1287,14 +1315,61 @@ def _emit_capture(entry: str, label: str, why: str, stdout: str,
         pass
 
 
-def run_entry(entry: str, cwd: str, label: str = "") -> Tuple[bool, str]:
-    mod, _, fn = normalize(entry).partition(":")
-    token = secrets.token_hex(8)  # proves the function RETURNED True (an early sys.exit(0) cannot print it)
-    code = ("import importlib,sys; "
+def _parse_entry_verdict(stdout: str, entry: str, token: str):
+    """The one structured verdict line from the child wrapper.
+
+    Returns the parsed dict only when exactly one verdict line is
+    present and it carries this run's token and entry; otherwise
+    None. Suite-printed counts/text are never consulted."""
+    found = []
+    for line in stdout.splitlines():
+        if line.startswith(VERDICT_PREFIX):
+            try:
+                found.append(json.loads(line[len(VERDICT_PREFIX):]))
+            except ValueError:
+                return None
+    if len(found) != 1:
+        return None
+    verdict = found[0]
+    if not isinstance(verdict, dict):
+        return None
+    if verdict.get("token") != token or verdict.get("entry") != entry:
+        return None
+    return verdict
+
+
+def run_entry(entry: str, cwd: str, label: str = "",
+              state_dir: Optional[str] = None) -> Tuple[bool, str]:
+    """Run one entry in a child process with isolated state.
+
+    The child env always sets MANDELLAMATRIX_STATE_DIR (overriding
+    any inherited value, so a developer's real ~/.mandellamatrix
+    state is never touched and legacy form/state migration never
+    fires). run()/run_passk() pass the fresh state dir beside their
+    private tree copy, shared across that invocation's entries;
+    a direct caller that passes no state_dir gets a fresh temporary
+    one, removed when the entry finishes."""
+    if state_dir is not None:
+        return _run_entry(entry, cwd, label, state_dir)
+    with tempfile.TemporaryDirectory(prefix="dm_regress_state_") as fresh:
+        return _run_entry(entry, cwd, label, fresh)
+
+
+def _run_entry(entry: str, cwd: str, label: str,
+               state_dir: str) -> Tuple[bool, str]:
+    entry = normalize(entry)
+    mod, _, fn = entry.partition(":")
+    token = secrets.token_hex(8)  # proves the function RETURNED (an early sys.exit(0) cannot print it)
+    code = ("import importlib,json,sys; "
             f"r = getattr(importlib.import_module({mod!r}), {fn!r})(); "
-            f"print('REGRESS_RETURNED_TRUE:{token}' if r is True else 'REGRESS_RETURNED_NOT_TRUE', flush=True); "
+            "print('REGRESS_ENTRY_VERDICT_JSON ' + json.dumps({"
+            f"'entry': {entry!r}, "
+            "'returned': (True if r is True else False if r is False else 'other'), "
+            f"'token': {token!r}}}), flush=True); "
             "sys.exit(0 if r is True else 1)")
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    os.makedirs(state_dir, exist_ok=True)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+               MANDELLAMATRIX_STATE_DIR=os.path.abspath(state_dir))
     env.pop("PYTHONPATH", None)
     proc = subprocess.Popen([sys.executable, "-B", "-c", code], cwd=cwd, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1311,7 +1386,7 @@ def run_entry(entry: str, cwd: str, label: str = "") -> Tuple[bool, str]:
         if unavail:
             pids = ",".join(str(pid) for pid, _ in unavail)
             why += f" cleanup_unavailable={len(unavail)}:{pids}"
-        _emit_capture(entry, label.strip(), why, "", "", cwd)
+        _emit_capture(entry, label.strip(), why, "", "", state_dir)
         return False, why
     except KeyboardInterrupt:
         _kill_process_tree(proc)
@@ -1322,18 +1397,16 @@ def run_entry(entry: str, cwd: str, label: str = "") -> Tuple[bool, str]:
                   flush=True)
         raise
     r = _Completed(proc.returncode, stdout, stderr)
-    hits = _NM.findall(r.stdout)
-    n, m = (int(hits[-1][0]), int(hits[-1][1])) if hits else (0, 0)
-    tb = "Traceback (most recent call last)" in (r.stdout + r.stderr)
-    returned = f"REGRESS_RETURNED_TRUE:{token}" in r.stdout
-    ok = r.returncode == 0 and returned and bool(hits) and m > 0 and n == m and not tb
-    why = f"rc={r.returncode} last={n}/{m}"
-    if not returned:
+    verdict = _parse_entry_verdict(r.stdout, entry, token)
+    returned = verdict.get("returned") if verdict else None
+    ok = r.returncode == 0 and returned is True
+    why = f"rc={r.returncode} verdict={returned!r}"
+    if verdict is None:
+        why += " NO_VERDICT_JSON"
+    elif returned is not True:
         why += " NOT_RETURNED_TRUE"
-    if not hits:
-        why += " NO_COUNT"
-    if tb:
-        why += " TRACEBACK"
+    if "Traceback (most recent call last)" in (r.stdout + r.stderr):
+        why += " TRACEBACK"  # diagnostic only; verdict is JSON+rc
     if not ok and r.stderr.strip():
         # Privacy (Director finding, 2026-11-10 wake review):
         # the why string is printed verbatim by run_pass and
@@ -1342,11 +1415,12 @@ def run_entry(entry: str, cwd: str, label: str = "") -> Tuple[bool, str]:
         # failure detail lives in the capture block.
         why += f" err_lines={len(r.stderr.splitlines())}"
     if not ok:
-        _emit_capture(entry, label.strip(), why, r.stdout, r.stderr, cwd)
+        _emit_capture(entry, label.strip(), why, r.stdout, r.stderr, state_dir)
     return ok, why
 
 
-def run_pass(entries: List[str], intended: Iterable[str], cwd: str, label: str = "") -> bool:
+def run_pass(entries: List[str], intended: Iterable[str], cwd: str, label: str = "",
+             state_dir: Optional[str] = None) -> bool:
     norm = [normalize(e) for e in entries]
     if not norm:
         print(f"REGRESS{label}: EMPTY LIST -> RED")
@@ -1361,7 +1435,7 @@ def run_pass(entries: List[str], intended: Iterable[str], cwd: str, label: str =
         return False
     bad, executed = [], 0
     for e in norm:
-        ok, why = run_entry(e, cwd, label)
+        ok, why = run_entry(e, cwd, label, state_dir=state_dir)
         executed += 1
         print(f"{'OK ' if ok else 'RED'} {e:58s} {why}", flush=True)
         if not ok:
@@ -1388,9 +1462,12 @@ def run(entries: Optional[List[str]] = None, intended: Optional[Iterable[str]] =
     tmp = _copy_tree(src)
     try:
         cwd = os.path.join(tmp, "src")
-        ok = run_pass(entries, intended, cwd, " pass1" if twice else "")
+        state_dir = os.path.join(tmp, "state")  # fresh; shared by both passes
+        ok = run_pass(entries, intended, cwd, " pass1" if twice else "",
+                      state_dir=state_dir)
         if twice:
-            ok = run_pass(entries, intended, cwd, " pass2") and ok
+            ok = run_pass(entries, intended, cwd, " pass2",
+                          state_dir=state_dir) and ok
         return ok
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1421,7 +1498,8 @@ def run_passk(entry: str, k: int, src: str = ROOT) -> bool:
     for i in range(1, k + 1):
         tmp = _copy_tree(src)
         try:
-            ok, why = run_entry(e, os.path.join(tmp, "src"))
+            ok, why = run_entry(e, os.path.join(tmp, "src"),
+                                state_dir=os.path.join(tmp, "state"))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         passed += 1 if ok else 0
@@ -1484,9 +1562,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         ok = run_passk(entry_raw, k)
         print(f"PASSK FINAL: {'GREEN' if ok else 'RED'}")
+        print("REGRESS_VERDICT_JSON " + json.dumps({
+            "mode": "passk", "entry": normalize(entry_raw), "k": k,
+            "green": bool(ok), "exit_code": 0 if ok else 1}))
         return 0 if ok else 1
     ok = run(order=ns.order, twice=ns.twice)
     print(f"REGRESS FINAL: {'GREEN' if ok else 'RED'} (order={ns.order}{', twice' if ns.twice else ''})")
+    print("REGRESS_VERDICT_JSON " + json.dumps({
+        "mode": "regress", "order": ns.order, "twice": bool(ns.twice),
+        "green": bool(ok), "exit_code": 0 if ok else 1}))
     return 0 if ok else 1
 
 

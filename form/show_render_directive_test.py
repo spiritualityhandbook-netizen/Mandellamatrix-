@@ -43,6 +43,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -121,10 +122,17 @@ def smoke() -> bool:
 
     # -- Studio API (cross-process, real server) ----------------------
     port = 8977
-    sowner = _owner("RBSTUDIO")
+    # Studio identity is a registered principal handle (typed
+    # 'owner' / --owner retired); register, then select by handle.
+    sowner = "rbstudio" + uuid.uuid4().hex[:10]
+    from form.principals import Registry, RegistryError
+    try:
+        Registry().signup(sowner, "RB Studio")
+    except RegistryError:
+        pass
     srv = subprocess.Popen(
         [sys.executable, "gui/server.py", "--port", str(port),
-         "--owner", sowner],
+         "--principal", sowner],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         deadline = time.time() + 30
@@ -158,11 +166,24 @@ def smoke() -> bool:
                         headers={"Content-Type": "application/json",
                                  "X-Studio-Token": mtok.group(1)},
                         method="POST")
-                    with urllib.request.urlopen(req, timeout=30) as r:
-                        return json.loads(r.read().decode())
+                    try:
+                        with urllib.request.urlopen(req, timeout=30) as r:
+                            return json.loads(r.read().decode())
+                    except urllib.error.HTTPError as e:
+                        # Surface the server's error body as data so
+                        # the checks below fail with the root cause
+                        # named, instead of crashing the suite.
+                        # (Wave1-tests: the HTTP 500 here was the
+                        # excluded form.census_standdown breaking
+                        # the Studio import chain.)
+                        try:
+                            return json.loads(e.read().decode())
+                        except Exception:
+                            return {"ok": False,
+                                    "error": f"HTTP {e.code}"}
                 landed = _post("/api/english",
                                {"english": "show it",
-                                "owner": sowner})
+                                "principal": sowner})
                 check("studio.english_lands_bare_show",
                       landed.get("ok") is True
                       and landed.get("seed") == "09[Show]"
@@ -175,13 +196,19 @@ def smoke() -> bool:
                         {"seed": landed.get("seed"),
                          "pid": (landed.get("nursery")
                                  or {}).get("pid"),
-                         "owner": sowner,
+                         "principal": sowner,
                          "origin": "ai_proposal"}).encode(),
                     headers={"Content-Type": "application/json",
                              "X-Studio-Token": mtok.group(1)},
                     method="POST")
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    data = json.loads(resp.read().decode())
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        data = json.loads(resp.read().decode())
+                except urllib.error.HTTPError as e:
+                    try:
+                        data = json.loads(e.read().decode())
+                    except Exception:
+                        data = {"ok": False, "error": f"HTTP {e.code}"}
                 result = data.get("result") or {}
                 smsgs = result.get("messages") or []
                 check("studio.no_sentinel_in_messages",

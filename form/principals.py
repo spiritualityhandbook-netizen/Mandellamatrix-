@@ -12,7 +12,8 @@ not whatever name was typed at a prompt. AI seats hang off a
 principal and can never hold merge or certify rights.
 
 Storage: one JSON file in the state directory
-($MANDELLAMATRIX_STATE_DIR or form/state/), written atomically.
+($MANDELLAMATRIX_STATE_DIR or ~/.mandellamatrix/state;
+see form/state_paths.py), written atomically.
 No network, no credentials, no keys are stored here — a seat
 records only a provider/model label, never a secret.
 """
@@ -29,8 +30,14 @@ SCHEMA_VERSION = 1
 HANDLE_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}$")
 RESERVED_HANDLES = frozenset({
     "operator", "system", "admin", "root", "owner", "mandellamatrix",
-    "mandell", "ai", "bot", "checker", "proposer",
+    "mandell", "ai", "bot", "checker", "proposer", "guest",
 })
+# Explicit guest identity: "guest" or a labelled guest namespace
+# "guest:<label>" (own state files, no principal, no permissions).
+# Guest is a deliberate choice at the door, never a typed name
+# silently treated as a person.
+GUEST_OWNER = "guest"
+_GUEST_RE = re.compile(r"^guest(?::[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$")
 SEAT_ROLES = ("proposer", "checker")
 ACTIONS = ("propose", "check", "merge", "certify")
 
@@ -53,10 +60,8 @@ class RegistryError(ValueError):
 
 
 def default_state_dir() -> str:
-    env = os.environ.get("MANDELLAMATRIX_STATE_DIR")
-    if env:
-        return env
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
+    from form.state_paths import state_dir
+    return state_dir()
 
 
 def normalize_handle(raw: str) -> str:
@@ -122,6 +127,25 @@ class Registry:
 
     def get(self, handle: str) -> Optional[Dict[str, Any]]:
         return self._data["principals"].get((handle or "").strip().lower())
+
+    def find(self, owner: str) -> Optional[Dict[str, Any]]:
+        """Principal for an owner string: handle (case-insensitive)
+        or a unique display name (launch passes display names as
+        the owner namespace). Ambiguous display names raise —
+        identity is never guessed between two people."""
+        principal = self.get(owner or "")
+        if principal is not None:
+            return principal
+        wanted = " ".join((owner or "").split()).lower()
+        if not wanted:
+            return None
+        matches = [p for p in self.principals()
+                   if p["display_name"].lower() == wanted]
+        if len(matches) > 1:
+            raise RegistryError(
+                "owner %r matches %d principals by display name; "
+                "use the handle instead" % (owner, len(matches)))
+        return matches[0] if matches else None
 
     def owner(self) -> Optional[Dict[str, Any]]:
         for principal in self.principals():
@@ -233,3 +257,98 @@ class Registry:
             raise RegistryError("both proposer and checker must be "
                                 "registered principals")
         return proposer["handle"] != checker["handle"]
+
+
+def is_guest_owner(owner: Any) -> bool:
+    return isinstance(owner, str) and bool(_GUEST_RE.match(owner.strip()))
+
+
+def resolve_owner(owner: Optional[str] = None, *, guest: bool = False,
+                  registry: Optional[Registry] = None) -> Dict[str, Any]:
+    """Resolve an owner string to a registered principal or guest.
+
+    Returns {owner, principal_handle, is_guest, identity_status}
+    where identity_status is "principal" | "guest" |
+    "unregistered". The owner string itself is preserved (it keys
+    the state files; renaming it would orphan existing state).
+
+    Rules: explicit guest (guest=True or owner "guest"/"guest:x")
+    always works and holds no permissions. A registered principal
+    (handle or unique display name) always works. Anything else
+    is refused once any principal is registered — sign up or use
+    guest. While NO principal is registered yet, an unregistered
+    owner is allowed as a migration path (fresh installs, scripts
+    and the regression copy, which excludes form/state) and is
+    reported honestly as identity_status="unregistered"; it holds
+    no permissions. Registering the first principal turns
+    enforcement on.
+    """
+    if guest:
+        if owner is None or owner == "" or is_guest_owner(owner):
+            return {"owner": (owner.strip() if is_guest_owner(owner)
+                              else GUEST_OWNER),
+                    "principal_handle": None, "is_guest": True,
+                    "identity_status": "guest"}
+        raise RegistryError(
+            "guest=True with owner %r is contradictory; pass "
+            "owner='guest' (or 'guest:<label>') or drop guest=True"
+            % (owner,))
+    if owner is None or not isinstance(owner, str):
+        raise RegistryError(
+            "owner is required: a registered principal handle (or "
+            "display name), or explicit guest (owner='guest')")
+    if is_guest_owner(owner):
+        return {"owner": owner.strip(), "principal_handle": None,
+                "is_guest": True, "identity_status": "guest"}
+    reg = registry if registry is not None else Registry()
+    principal = reg.find(owner)
+    if principal is not None:
+        return {"owner": owner,
+                "principal_handle": principal["handle"],
+                "is_guest": False, "identity_status": "principal"}
+    if not reg.principals():
+        return {"owner": owner, "principal_handle": None,
+                "is_guest": False, "identity_status": "unregistered"}
+    raise RegistryError(
+        "owner %r is not a registered principal. Sign up "
+        "(launch.py signup <handle> <Display Name>) and use that "
+        "handle, or run explicitly as guest (owner='guest'). "
+        "Typed names are not identities." % (owner,))
+
+
+def _actor_tuple(actor: Any) -> Optional[Tuple[str, ...]]:
+    """Normalize an actor: handle str, actor tuple, or guest.
+    Returns None for guest (no permissions)."""
+    if actor is None:
+        raise RegistryError("actor is required")
+    if isinstance(actor, str):
+        if is_guest_owner(actor):
+            return None
+        return ("human", actor)
+    actor = tuple(actor)
+    if actor and actor[0] == "guest":
+        return None
+    return actor
+
+
+def actor_can(actor: Any, action: str,
+              registry: Optional[Registry] = None) -> bool:
+    """Permission check via Registry.can(); guest can do none of
+    propose/check/merge/certify. Unknown actors raise."""
+    normalized = _actor_tuple(actor)
+    if normalized is None:
+        if action not in ACTIONS:
+            raise RegistryError("unknown action %r" % (action,))
+        return False
+    reg = registry if registry is not None else Registry()
+    return reg.can(normalized, action)
+
+
+def require_permission(actor: Any, action: str,
+                       registry: Optional[Registry] = None) -> bool:
+    if not actor_can(actor, action, registry=registry):
+        raise RegistryError(
+            "actor %r may not %s (humans merge, AI seats propose/"
+            "check, only the owner principal certifies; guest "
+            "holds no permissions)" % (actor, action))
+    return True

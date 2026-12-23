@@ -4,7 +4,7 @@
 Serves the Studio frontend and a small JSON API over the REAL
 Mandellamatrix program, reached only through its public paths:
 
-  * form.open.open_program(owner)          — canonical constructor
+  * form.open.open_program(handle)          — canonical constructor
   * form.mandell.executor.execute_seed     — the front door
   * form.mandell.registry.DELLS            — the canonical registry
   * form.mandell.core_ii.CORE_II           — Core II metadata
@@ -29,7 +29,17 @@ sovereign-in-Studio would need a new ruling (see
 director-reports/EXECUTE_DOOR_CLOSURE_2026-12-22.md).
 
 Launch:
-    python3 -m gui.server [--owner NAME] [--port 8765] [--host 127.0.0.1]
+    python3 -m gui.server [--principal HANDLE] [--port 8765] [--host 127.0.0.1]
+
+Identity is the principals registry (form.principals), never a
+typed string: --principal and /api/owner select a REGISTERED
+principal by handle (unknown handles refuse); with no flag the
+registry's owner principal is active, and with no owner principal
+none is active until one is selected in the Studio — Studio never
+invents an "Operator". The program/Nursery/lock key passed to the
+form layer is the principal's unique handle (display names are
+not unique and are never a key). Pre-registry programs stored
+under a typed name are not silently adopted by a principal.
 
 Local security posture (Studio security circuit, 2026-11-03): the
 server is a loopback service and defends that boundary explicitly —
@@ -69,6 +79,7 @@ from form.mandell.executor import execute_seed  # noqa: E402
 from form.mandell.registry import DELLS  # noqa: E402
 from form.mandell.seed import parse_seed  # noqa: E402
 from form.open import open_program  # noqa: E402
+from form.principals import Registry, RegistryError  # noqa: E402
 from gui.english import english_to_seed  # noqa: E402
 from gui.ai_dock import ai_translate, check_proposal, dock_status, save_key  # noqa: E402
 from form.dock.visual_toolbox import (  # noqa: E402
@@ -82,9 +93,13 @@ _LOCK = threading.RLock()
 _PROGRAMS: dict = {}
 # Process-local half of the pid replay pin (durable half:
 # executed_once in the landed record's detail, gui/nursery_landing).
-# Keyed (owner, pid); only ever touched under _LOCK.
+# Keyed (principal handle, pid); only ever touched under _LOCK.
 _EXECUTED_PIDS: set = set()
-_ACTIVE_OWNER = "Operator"
+# Active principal HANDLE (form.principals), or None when no
+# principal is selected yet. Never a typed display string.
+_ACTIVE_PRINCIPAL = None
+# Registry path override (tests); None = registry default state dir.
+_REGISTRY_PATH = None
 # Bounded wait for the cross-process Studio locks (gate fixes,
 # 2026-12-22). Module-level so tests can shrink it instead of
 # waiting out the production bound; contention past the bound is
@@ -94,23 +109,23 @@ _EXECUTE_LOCK_TIMEOUT_S = 10.0
 
 
 @contextmanager
-def _studio_locks(owner):
+def _studio_locks(handle):
     """Cross-process Studio transaction locks, defined order.
 
     Caller already holds _LOCK (in-process). Then
     owner_state_lock(owner) — the lock canonical Program save
     already takes, so execute_seed's internal saves join by
     same-thread re-entrancy — then
-    file_transaction_lock(owner nursery) — the exact lock
+    file_transaction_lock(handle nursery) — the exact lock
     GuestDock.propose holds, so landing and executing serialize
     against each other. No Studio path acquires in reverse.
     Scope: Studio-vs-Studio and Studio-vs-propose on one
     machine/filesystem (the primitives' own scope); a writer
     taking neither lock (e.g. a REPL status change) can still
     interleave — named residual, not claimed closed."""
-    with owner_state_lock(owner, timeout=_EXECUTE_LOCK_TIMEOUT_S):
+    with owner_state_lock(handle, timeout=_EXECUTE_LOCK_TIMEOUT_S):
         with file_transaction_lock(
-                owner_nursery_path(owner),
+                owner_nursery_path(handle),
                 timeout=_EXECUTE_LOCK_TIMEOUT_S):
             yield
 
@@ -172,13 +187,90 @@ def _safe(value, depth=0):
     return repr(value)[:200]
 
 
-def _get_program(owner: str):
+def _get_program(handle: str):
+    """Program for a registered principal, keyed by handle."""
     with _LOCK:
-        prog = _PROGRAMS.get(owner)
+        prog = _PROGRAMS.get(handle)
         if prog is None:
-            prog = open_program(owner)
-            _PROGRAMS[owner] = prog
+            prog = open_program(handle)
+            _PROGRAMS[handle] = prog
         return prog
+
+
+def _registry():
+    return Registry(_REGISTRY_PATH)
+
+
+def _principal_view(principal):
+    if not principal:
+        return None
+    return {"handle": principal["handle"],
+            "display_name": principal.get("display_name", ""),
+            "is_owner": bool(principal.get("is_owner"))}
+
+
+def _resolve_principal(handle):
+    if not isinstance(handle, str) or not handle.strip():
+        return None
+    return _registry().get(handle.strip())
+
+
+def _active_principal():
+    return _resolve_principal(_ACTIVE_PRINCIPAL) \
+        if _ACTIVE_PRINCIPAL else None
+
+
+_NO_PRINCIPAL = ("no principal selected — sign up first "
+                 "(launch.py signup), then select a registered "
+                 "principal in Studio; Studio never invents an identity")
+_TYPED_OWNER = ("typed 'owner' identity is retired — select a "
+                "registered principal by handle ('principal' field; "
+                "see GET /api/seats)")
+
+
+def _principal_from(query, body=None):
+    """Resolve request identity to a REGISTERED principal.
+
+    Returns (principal, status, error). An explicit principal/
+    handle must exist in the registry; a legacy typed 'owner'
+    refuses; with neither, the active principal applies, and if
+    none is active the request refuses 409 rather than falling
+    back to an invented name."""
+    body = body or {}
+    if "owner" in body or "owner" in (query or {}):
+        return None, 400, _TYPED_OWNER
+    explicit = body.get("principal", body.get("handle"))
+    if explicit is None and query:
+        values = query.get("principal") or query.get("handle")
+        explicit = values[0] if values else None
+    if explicit is not None:
+        if not isinstance(explicit, str) or not explicit.strip():
+            return None, 400, "principal handle must be a non-empty string"
+        principal = _resolve_principal(explicit)
+        if principal is None:
+            return None, 404, ("unknown principal %r — sign up first "
+                               "(launch.py signup); handles are not "
+                               "created by typing them here"
+                               % explicit.strip())
+        return principal, 200, None
+    principal = _active_principal()
+    if principal is None:
+        return None, 409, _NO_PRINCIPAL
+    return principal, 200, None
+
+
+def _select_principal(handle):
+    """Make a registered principal active. (principal, status, error)"""
+    global _ACTIVE_PRINCIPAL
+    if not isinstance(handle, str) or not handle.strip():
+        return None, 400, ("handle is required — select a registered "
+                           "principal (see GET /api/seats)")
+    principal = _resolve_principal(handle)
+    if principal is None:
+        return None, 404, ("unknown principal %r — sign up first "
+                           "(launch.py signup)" % handle.strip())
+    _ACTIVE_PRINCIPAL = principal["handle"]
+    return principal, 200, None
 
 
 def _plants(program):
@@ -196,7 +288,7 @@ def _plants(program):
     return [p for p in (plants or []) if isinstance(p, dict)]
 
 
-def _state_snapshot(program):
+def _state_snapshot(program, principal=None):
     core_ii = getattr(program, "core_ii", None)
     store = {}
     selected = None
@@ -208,7 +300,7 @@ def _state_snapshot(program):
         last_result = _safe(getattr(core_ii, "last_result", None))
     plants = _plants(program)
     return {
-        "owner": getattr(program, "owner", _ACTIVE_OWNER),
+        "principal": _principal_view(principal) if principal else None,
         "store": store,
         "store_count": len(store),
         "selected": selected,
@@ -308,7 +400,7 @@ def _growth_payload(program):
     return {"nodes": _safe(viewed), "plant_count": len(plants)}
 
 
-_REPRESENTATION_PARAMS = frozenset({"id", "rings", "size", "owner"})
+_REPRESENTATION_PARAMS = frozenset({"id", "rings", "size", "principal"})
 _MAX_REPRESENTATION_BYTES = 262144
 
 
@@ -319,10 +411,10 @@ def _representations_payload():
             "representations": representation_catalog()}
 
 
-def _representation_payload(query, owner):
+def _representation_payload(query, handle):
     """One bounded representation payload, or an honest refusal.
 
-    Strict parameter discipline: only id/rings/size/owner, each at
+    Strict parameter discipline: only id/rings/size/principal, each at
     most once, integers spelled as integers. Unknown ids refuse
     404; malformed/oversize options refuse 400 (the catalog's own
     bounds refuse, never clamp). No execution, no mutation, no
@@ -348,7 +440,9 @@ def _representation_payload(query, owner):
                              "error": "%s must be an integer" % key}
             opts[key] = int(raw)
     if rep_id == "psalm_matrix":
-        opts["owner"] = owner
+        if not handle:
+            return 409, {"ok": False, "error": _NO_PRINCIPAL}
+        opts["owner"] = handle  # form.dock key = principal handle
     result = representation_payload(rep_id, **opts)
     if not result.get("ok"):
         status = 404 if result.get("reason") == \
@@ -450,13 +544,10 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _owner_from(self, query, body=None):
-        if body and isinstance(body.get("owner"), str) and body["owner"].strip():
-            return body["owner"].strip()
-        values = query.get("owner")
-        if values and values[0].strip():
-            return values[0].strip()
-        return _ACTIVE_OWNER
+    def _refuse_principal(self, status, error):
+        self._send_json({"ok": False, "error": error,
+                         "refusal_kind": "principal_refused"},
+                        status=status)
 
     def do_GET(self):
         try:
@@ -476,16 +567,28 @@ class _Handler(BaseHTTPRequestHandler):
                 # AI Seats panel data: registered principals + seats.
                 # Read-only here; seat changes go through POST below
                 # (session-token checked like every POST /api/*).
-                from form.principals import Registry as _Registry
-                self._send_json({"ok": True,
-                                 "principals": _Registry().principals()})
+                self._send_json(
+                    {"ok": True,
+                     "principals": _registry().principals(),
+                     "active_handle": _ACTIVE_PRINCIPAL})
+                return
+            if path == "/api/owner":
+                self._send_json(
+                    {"ok": True,
+                     "principal": _principal_view(_active_principal()),
+                     "principals": [_principal_view(p) for p in
+                                    _registry().principals()]})
                 return
             if path == "/api/state":
-                owner = self._owner_from(query)
+                principal, status, error = _principal_from(query)
+                if principal is None:
+                    self._refuse_principal(status, error)
+                    return
                 with _LOCK:
-                    program = _get_program(owner)
-                    self._send_json({"ok": True,
-                                     "state": _state_snapshot(program)})
+                    program = _get_program(principal["handle"])
+                    self._send_json(
+                        {"ok": True,
+                         "state": _state_snapshot(program, principal)})
                 return
             if path == "/api/representations":
                 if query:
@@ -497,14 +600,24 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json(_representations_payload())
                 return
             if path == "/api/representation":
+                principal, status, error = _principal_from(query)
+                if principal is None and status != 409:
+                    self._refuse_principal(status, error)
+                    return
+                # 409 (none active) still serves representations
+                # that need no program; psalm_matrix refuses in
+                # _representation_payload.
                 status, payload = _representation_payload(
-                    query, self._owner_from(query))
+                    query, principal["handle"] if principal else None)
                 self._send_json(payload, status=status)
                 return
             if path == "/api/growth":
-                owner = self._owner_from(query)
+                principal, status, error = _principal_from(query)
+                if principal is None:
+                    self._refuse_principal(status, error)
+                    return
                 with _LOCK:
-                    program = _get_program(owner)
+                    program = _get_program(principal["handle"])
                     self._send_json({"ok": True,
                                      "growth": _growth_payload(program)})
                 return
@@ -583,6 +696,11 @@ class _Handler(BaseHTTPRequestHandler):
                 # chain is not presented as runnable at all.
                 # Running it stays the user's explicit RUN
                 # PROPOSAL press, bound to the landed pid.
+                principal, status, error = _principal_from({}, body)
+                if principal is None:
+                    self._refuse_principal(status, error)
+                    return
+                handle = principal["handle"]
                 result = english_to_seed(english)
                 source = "deterministic"
                 if not result.get("ok") and "refused" not in result.get("error", ""):
@@ -594,7 +712,6 @@ class _Handler(BaseHTTPRequestHandler):
                         result["error"] += (" No AI is docked yet — "
                                             "dock the Keeper seat below.")
                 if result.get("ok"):
-                    owner = self._owner_from({}, body)
                     # Landing + refresh under the same defined
                     # lock order as execute (_LOCK ->
                     # owner_state_lock -> Nursery file lock;
@@ -602,20 +719,20 @@ class _Handler(BaseHTTPRequestHandler):
                     # so landing serializes against executing.
                     # Translation/AI above stays outside the locks.
                     try:
-                        with _LOCK, _studio_locks(owner):
+                        with _LOCK, _studio_locks(handle):
                             landed = land_english_proposal(
-                                owner, english, result, source)
+                                handle, english, result, source)
                             if landed.get("ok"):
                                 refresh_error = \
                                     refresh_cached_program(
-                                        _PROGRAMS.get(owner), owner)
+                                        _PROGRAMS.get(handle), handle)
                                 if refresh_error:
                                     # The proposal DID land; evict
                                     # the stale cached Program so
                                     # the next open reloads Nursery
                                     # disk truth instead of saving
                                     # over it.
-                                    _PROGRAMS.pop(owner, None)
+                                    _PROGRAMS.pop(handle, None)
                                     result["nursery_refresh"] = (
                                         "cached program evicted: "
                                         + refresh_error)
@@ -663,7 +780,11 @@ class _Handler(BaseHTTPRequestHandler):
                 # pid-bound landed Nursery record — the executed
                 # seed is read back from that record, and a client
                 # seed that differs refuses whole.
-                owner = self._owner_from({}, body)
+                principal, status, error = _principal_from({}, body)
+                if principal is None:
+                    self._refuse_principal(status, error)
+                    return
+                handle = principal["handle"]
                 if body.get("origin") != "ai_proposal":
                     self._send_json(
                         {"ok": False,
@@ -686,9 +807,9 @@ class _Handler(BaseHTTPRequestHandler):
                 # Lock contention is a typed refusal: nothing ran,
                 # pid unconsumed. Scope named in _studio_locks.
                 try:
-                    with _LOCK, _studio_locks(owner):
+                    with _LOCK, _studio_locks(handle):
                         verified = verify_landed_proposal(
-                            owner, body.get("pid"))
+                            handle, body.get("pid"))
                         if not verified.get("ok"):
                             self._send_json(
                                 {"ok": False,
@@ -710,7 +831,7 @@ class _Handler(BaseHTTPRequestHandler):
                                           "nothing ran"},
                                 status=403)
                             return
-                        if (owner, pid) in _EXECUTED_PIDS:
+                        if (handle, pid) in _EXECUTED_PIDS:
                             self._send_json(
                                 {"ok": False,
                                  "refusal_kind": "pid_already_executed",
@@ -729,11 +850,11 @@ class _Handler(BaseHTTPRequestHandler):
                                  "error": refusal},
                                 status=403)
                             return
-                        program = _get_program(owner)
+                        program = _get_program(handle)
                         refresh_error = refresh_cached_program(
-                            program, owner)
+                            program, handle)
                         if refresh_error:
-                            _PROGRAMS.pop(owner, None)
+                            _PROGRAMS.pop(handle, None)
                             self._send_json(
                                 {"ok": False,
                                  "refusal_kind": "nursery_refresh_refused",
@@ -748,7 +869,7 @@ class _Handler(BaseHTTPRequestHandler):
                         # replayable. If the stamp cannot be written,
                         # nothing runs and the pid is not consumed —
                         # there is no process-only run any more.
-                        marker_error = mark_proposal_executed(owner, pid)
+                        marker_error = mark_proposal_executed(handle, pid)
                         if marker_error:
                             self._send_json(
                                 {"ok": False,
@@ -758,15 +879,15 @@ class _Handler(BaseHTTPRequestHandler):
                                             "consumed"},
                                 status=403)
                             return
-                        _EXECUTED_PIDS.add((owner, pid))
+                        _EXECUTED_PIDS.add((handle, pid))
                         # Refresh again so the cached Program's
                         # Nursery carries executed_once and a save
                         # during execution cannot overwrite the
                         # marker with stale state.
                         refresh_error = refresh_cached_program(
-                            program, owner)
+                            program, handle)
                         if refresh_error:
-                            _PROGRAMS.pop(owner, None)
+                            _PROGRAMS.pop(handle, None)
                             self._send_json(
                                 {"ok": False,
                                  "refusal_kind": "consumed_not_run",
@@ -809,7 +930,7 @@ class _Handler(BaseHTTPRequestHandler):
                                 isinstance(result, dict)
                                 and result.get("ok")),
                             "result": _safe(result),
-                            "state": _state_snapshot(program),
+                            "state": _state_snapshot(program, principal),
                             "nursery": nursery_receipt,
                         })
                 except OwnerLockBusy as exc:
@@ -831,41 +952,55 @@ class _Handler(BaseHTTPRequestHandler):
                 # Seat CRUD for a registered principal. Body:
                 # {"action": "add"|"remove", "handle": ..., "seat": ...,
                 #  "provider_model": ..., "role": "proposer"|"checker"}
-                from form.principals import Registry as _Registry
-                from form.principals import RegistryError as _RErr
-                reg = _Registry()
+                reg = _registry()
+                fields = ("handle", "seat", "provider_model", "role")
+                if any(k in body and not isinstance(body[k], str)
+                       for k in fields):
+                    self._send_json(
+                        {"ok": False,
+                         "error": "handle/seat/provider_model/role "
+                                  "must be strings"}, status=400)
+                    return
                 try:
                     if body.get("action") == "add":
                         seat = reg.add_seat(
-                            str(body.get("handle", "")),
-                            str(body.get("seat", "")),
-                            str(body.get("provider_model", "")),
-                            str(body.get("role", "proposer")))
+                            body.get("handle", ""), body.get("seat", ""),
+                            body.get("provider_model", ""),
+                            body.get("role", "proposer"))
                     elif body.get("action") == "remove":
                         seat = reg.remove_seat(
-                            str(body.get("handle", "")),
-                            str(body.get("seat", "")))
+                            body.get("handle", ""), body.get("seat", ""))
                     else:
                         self._send_json(
                             {"ok": False,
                              "error": "action must be add or remove"},
                             status=400)
                         return
-                except _RErr as exc:
+                except RegistryError as exc:
                     self._send_json({"ok": False, "error": str(exc)},
                                     status=400)
                     return
                 self._send_json({"ok": True, "seat": seat,
-                                 "principals": reg.principals()})
+                                 "principals": reg.principals(),
+                                 "active_handle": _ACTIVE_PRINCIPAL})
                 return
             if path == "/api/owner":
-                global _ACTIVE_OWNER
-                owner = self._owner_from({}, body)
+                # Select the active REGISTERED principal by handle.
+                # A typed name never creates or becomes an identity.
+                if "owner" in body:
+                    self._refuse_principal(400, _TYPED_OWNER)
+                    return
                 with _LOCK:
-                    _ACTIVE_OWNER = owner
-                    program = _get_program(owner)
-                    self._send_json({"ok": True,
-                                     "state": _state_snapshot(program)})
+                    principal, status, error = _select_principal(
+                        body.get("handle", body.get("principal")))
+                    if principal is None:
+                        self._refuse_principal(status, error)
+                        return
+                    program = _get_program(principal["handle"])
+                    self._send_json(
+                        {"ok": True,
+                         "principal": _principal_view(principal),
+                         "state": _state_snapshot(program, principal)})
                 return
             self._send_json({"ok": False, "error": "unknown path: %s" % path},
                             status=404)
@@ -875,11 +1010,13 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def main(argv=None):
-    global _ACTIVE_OWNER
+    global _ACTIVE_PRINCIPAL
     ap = argparse.ArgumentParser(
-        description="Mandellamatrix Studio — local GUI server")
-    ap.add_argument("--owner", default="Operator",
-                    help="program owner to open first (default: Operator)")
+        description="Mandellamatrix Studio \u2014 local GUI server")
+    ap.add_argument("--principal", default=None, metavar="HANDLE",
+                    help="registered principal handle to open first "
+                         "(default: the registry owner principal, "
+                         "else none until selected in Studio)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1")
     args = ap.parse_args(argv)
@@ -890,11 +1027,23 @@ def main(argv=None):
               "remote-exposure override." % args.host,
               file=sys.stderr, flush=True)
         return 2
-    _ACTIVE_OWNER = args.owner
-    _get_program(args.owner)  # fail fast if the program cannot open
+    if args.principal is not None:
+        principal, _status, error = _select_principal(args.principal)
+        if principal is None:
+            print("Refusing to start: %s" % error,
+                  file=sys.stderr, flush=True)
+            return 2
+    else:
+        owner_principal = _registry().owner()
+        _ACTIVE_PRINCIPAL = (owner_principal["handle"]
+                             if owner_principal else None)
+    if _ACTIVE_PRINCIPAL:
+        _get_program(_ACTIVE_PRINCIPAL)  # fail fast if it cannot open
     server = ThreadingHTTPServer((args.host, args.port), _Handler)
-    print("Mandellamatrix Studio: http://%s:%d  (owner: %s)"
-          % (args.host, args.port, args.owner), flush=True)
+    print("Mandellamatrix Studio: http://%s:%d  (principal: %s)"
+          % (args.host, args.port,
+             _ACTIVE_PRINCIPAL or "none selected \u2014 sign up, then "
+             "select one in Studio"), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

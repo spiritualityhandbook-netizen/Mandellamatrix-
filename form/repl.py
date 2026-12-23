@@ -40,25 +40,33 @@ except ImportError:
     from form.avatar import Facing, Posture, Locomotion, Expression
     from form.persist import load as persist_load
 
-HELP_SHORT = """
-Find capability by goal (type help <category> for exact syntax)
+# Wave4-repl-ux: ONE help source. HELP_CATEGORIES below is canonical;
+# HELP_SHORT and HELP_MORE are derived from it (plus the long reference
+# body), so the three surfaces cannot drift apart. Glossary terms live
+# in GLOSSARY and are mirrored in docs/GLOSSARY.md (test-enforced).
+GLOSSARY = {
+    "idea": "one thing you are thinking about, kept in your space",
+    "proposal": "a suggested new idea; it changes nothing until you confirm it",
+    "confirm": "say yes to a proposal, making it a real idea",
+    "nursery": "the waiting room where proposals sit until you confirm or reject them",
+    "grow": "ask the program to suggest new ideas from the ones you have",
+    "Mandell": "the program's own structured language, shown so you can see exactly what ran",
+    "seed": "a short Mandell instruction, like 35[Discover] :: inventory",
+    "Dell": "one numbered Mandell operator (a built-in capability), 00-100",
+    "route / routed": "which capability your words were sent to, and whether it actually ran",
+    "semantic": "the meaning the program understood from your words",
+    "receipt": "the record printed after a command: plain result first, technical details after",
+    "checkpoint": "a sealed snapshot of your work you can restore later",
+    "generation": "one sealed snapshot in a sequence; restoring picks one generation",
+    "principal": "a registered person in this program (see: whoami)",
+    "handle": "your short unique name, like ace; used to recognize you",
+    "seat": "one AI you bring, recorded by name and provider/model (never a key)",
+    "proposer / checker": "seat roles: a proposer suggests, a checker reviews; they must be different people",
+    "owner": "the one principal who can certify a release; humans merge, AIs propose",
+    "autosave": "saving for you when you quit with unsaved work, so nothing is silently lost",
+}
 
-  help create     ideas, growth, proposals — make and develop
-  help knowledge  why, trace, supersede — understand knowledge
-  help learn      DuoBeta learning lifecycle — propose to apply
-  help explain    outcomes, what happened — explanation
-  help save       save, load, continue after restart
-  help recover    history, undo, replay — recover and retry
-  help look       look, page, zoom — inspect
-  help dell       Mandell/Dell execution — run capabilities
-  help system     modes, visual, tutorial — configure
-  whoami · seat list|add|remove — you and your AIs (JOIN.md)
-
-  help more       full command reference (all commands)
-""".strip()
-
-HELP_MORE = """
-Mandell Origin — English, seeds, or LatinMandell.
+_HELP_REFERENCE = """
 
 Ideas / Growth
   create an idea called test
@@ -230,10 +238,16 @@ Explain — what happened
   self | audit | status
 """.strip(),
     "save": """
-Save — persist and continue
+Save — keep your work and continue later
 
-  save · load
-  restart with: python3 -m form.repl --load
+  save                save your work now
+  load                bring back your last saved work
+  quit                leave; if you have unsaved work you are asked
+                      first (in a script it autosaves and says so)
+  quit discard        leave WITHOUT saving — only when you type it
+  Closing the input (EOF / Ctrl-D) with unsaved work autosaves too.
+  Nothing you made is ever silently thrown away.
+  restart with: python3 launch.py <YourName>  (or: python3 -m form.repl --load)
 """.strip(),
     "recover": """
 Recover — history, undo, reissue
@@ -261,6 +275,52 @@ System — configure and orient
   tutorial · onboard · mode beginner|builder|depth · first-run (new owners)
   actions [mode] · visual | live · help more
 """.strip(),
+    "you": """
+You — who you are, and the AIs you bring (see JOIN.md)
+
+  signup <handle> <Display Name>   register yourself, once
+  whoami                           show who you are running as
+  seat list                        list your AI seats
+  seat add <name> <provider/model> [proposer|checker]
+  seat remove <name>
+  In the REPL these act on you, so seat add takes no handle.
+  On the command line they take one: python3 launch.py seat add
+  <handle> <seat> <provider/model> [proposer|checker]
+  Humans merge, AIs propose, only the owner certifies.
+""".strip(),
+    "words": "Words — plain meanings (also in docs/GLOSSARY.md)\n\n"
+    + "\n".join(f"  {term} — {meaning}" for term, meaning in GLOSSARY.items()),
+}
+
+# Derived help surfaces (one source: HELP_CATEGORIES + GLOSSARY above).
+_HELP_BLURBS = [
+    ("create", "ideas, growth, proposals — make and develop"),
+    ("knowledge", "why, trace, supersede — understand knowledge"),
+    ("learn", "DuoBeta learning lifecycle — propose to apply"),
+    ("explain", "outcomes, what happened — explanation"),
+    ("save", "save, load, quit safely — keep your work"),
+    ("recover", "history, undo, replay — recover and retry"),
+    ("look", "look, page, zoom — inspect"),
+    ("dell", "Mandell/Dell execution — run capabilities"),
+    ("you", "whoami, seat, signup — you and your AIs"),
+    ("words", "plain meanings for every technical word"),
+    ("system", "modes, visual, tutorial — configure"),
+]
+HELP_SHORT = (
+    "Find capability by goal (type help <category> for exact syntax)\n\n"
+    + "\n".join(f"  help {name:<10}  {blurb}" for name, blurb in _HELP_BLURBS)
+    + "\n\n  help more       full command reference (all commands)"
+)
+HELP_MORE = (
+    "Mandell Origin — English, seeds, or LatinMandell.\n\n"
+    + "\n\n".join(HELP_CATEGORIES[name] for name, _ in _HELP_BLURBS)
+    + "\n\n--- More commands ---\n\n" + _HELP_REFERENCE
+)
+# Friendly aliases so help matches the words people actually type.
+HELP_ALIASES = {
+    "whoami": "you", "seat": "you", "seats": "you", "signup": "you",
+    "glossary": "words", "quit": "save", "exit": "save",
+    "autosave": "save",
 }
 
 _FACING = {
@@ -311,8 +371,36 @@ def _echo_seed(english: str = "", mandel: str = "") -> None:
             _say(f"Mandell: {hit['mandel']}")
 
 
+_PLAIN_DONE = {
+    "save": "Saved your work.",
+    "grow": "Grew new proposals for you to review — nothing is "
+            "final until you confirm.",
+    "discover": "Looked through your ideas.",
+    "checkpoint": "Sealed a snapshot of your work.",
+}
+
+
+def _plain_receipt_headline(receipt) -> str:
+    """Wave4: plain words first; jargon only in the details below."""
+    semantic = (getattr(receipt, "semantic", "") or "").split("[")[0]
+    if getattr(receipt, "routed", False) and getattr(receipt, "ok", False):
+        return "Done — " + _PLAIN_DONE.get(
+            semantic, "that worked.")
+    if getattr(receipt, "routed", False):
+        return ("That ran, but it did not succeed. "
+                "The details below say why.")
+    return ("I did not run that, so nothing changed. "
+            "The details below say why.")
+
+
 def _print_route_receipt(receipt) -> None:
-    """Print a DCC-III execution receipt v2 (honest: reports actual routing)."""
+    """Print a DCC-III execution receipt v2 (honest: reports actual routing).
+
+    Wave4-repl-ux: a plain-language headline comes first; the technical
+    receipt follows unchanged under a labelled heading, with a pointer
+    to the glossary (help words / docs/GLOSSARY.md)."""
+    _say(_plain_receipt_headline(receipt))
+    _say("Details (technical receipt — words explained by: help words):")
     _say(f"INPUT: {receipt.input}")
     _say(f"MANDELL: {receipt.mandell or '—'}")
     _say(f"SEMANTIC: {receipt.semantic or '—'}")
@@ -1167,7 +1255,7 @@ def _handle_ros_command(p: Program, raw: str) -> bool:
         return True
 
     if lower == "health":
-        h = ro.runtime_health(owner=getattr(p, "owner", "Operator"))
+        h = ro.runtime_health(owner=getattr(p, "owner", "guest"))
         _say("runtime health (availability only — not intelligence/truth):")
         for name, c in (h.get("components") or {}).items():
             mark = "ok" if c.get("available") else "MISSING"
@@ -1883,7 +1971,7 @@ def _handle_containment_command(p: Program, raw_line: str) -> bool:
     if verb not in ("nest", "promote", "reparent", "containment"):
         return False
     from form.mandell import unit_containment as _uc
-    subject = getattr(p, "owner", "Operator")
+    subject = getattr(p, "owner", "guest")
 
     def _ref(tok):
         unit, err = _resolve_containment_ref(p, tok)
@@ -2015,11 +2103,16 @@ def _front_door_repl(p: Program, raw_line: str) -> None:
                 " — owner" if principal["is_owner"] else ""))
             return
         if verb == "whoami":
-            me = reg.get(getattr(p, "owner", ""))
+            # p.owner is the display name when launched by handle
+            # (launch returns display_name as the owner namespace),
+            # so resolve handle-or-unique-display-name via find(),
+            # never get() (handle-only). Ambiguous display names
+            # raise RegistryError -> "Refused:" below.
+            me = reg.find(getattr(p, "owner", ""))
             if me is None:
                 _say("You are running as %r, not a registered principal. "
                      "Sign up: signup <handle> <Display Name>"
-                     % getattr(p, "owner", "Operator"))
+                     % getattr(p, "owner", "guest"))
             else:
                 _say("%s (%s)%s — %d AI seat(s). Humans merge, AIs "
                      "propose, only the owner certifies." % (
@@ -2034,7 +2127,9 @@ def _front_door_repl(p: Program, raw_line: str) -> None:
             return
         # seat list | seat add <seat> <provider/model> [role] |
         # seat remove <seat>   (acts on your own principal record)
-        me = reg.get(getattr(p, "owner", ""))
+        # Same find() resolution as whoami: p.owner may be the
+        # display name, not the handle.
+        me = reg.find(getattr(p, "owner", ""))
         if me is None:
             _say("Sign up first: signup <handle> <Display Name>, then "
                  "relaunch with your handle.")
@@ -2227,8 +2322,14 @@ def _execute_intent(p: Program, intent, raw_line: str = "", _normalized: bool = 
         return _run_tutorial(p)
 
     if lower == "whoami" or lower == "seat" or lower.startswith("seat ") \
-            or lower.startswith("signup "):
+            or lower == "signup" or lower.startswith("signup "):
         _front_door_repl(p, raw_line)
+        return p
+
+    if lower in ("glossary", "words"):
+        print()
+        print(HELP_CATEGORIES["words"])
+        print()
         return p
 
     if lower in ("help", "?"):
@@ -2255,7 +2356,7 @@ def _execute_intent(p: Program, intent, raw_line: str = "", _normalized: bool = 
 
     if lower.startswith("help "):
         # CN-II: grouped navigation — help <category> shows exact syntax.
-        cat = lower[5:].strip()
+        cat = HELP_ALIASES.get(lower[5:].strip(), lower[5:].strip())
         if cat in HELP_CATEGORIES:
             print()
             print(HELP_CATEGORIES[cat])
@@ -4160,6 +4261,11 @@ def _dispatch_public_line(p: Program, line: str, interaction_id: str) -> Program
             if len(fp.nodes) > 1:
                 receipt = execute_program(p, fp, interaction_id=interaction_id)
                 print()
+                print("  Done — ran %d step(s), %d failed, %d skipped."
+                      % (receipt.completed, receipt.failed,
+                         receipt.skipped))
+                print("  Details (technical receipt — words explained "
+                      "by: help words):")
                 print(format_receipt(receipt))
                 print()
                 if receipt.final_program is not None:
@@ -4206,6 +4312,11 @@ def _dispatch_public_line(p: Program, line: str, interaction_id: str) -> Program
             if cr.ok:
                 receipt = execute_composite(p, cr.composite, interaction_id=interaction_id)
                 print()
+                print("  Done — ran %d step(s), %d failed, %d skipped."
+                      % (receipt.completed, receipt.failed,
+                         receipt.skipped))
+                print("  Details (technical receipt — words explained "
+                      "by: help words):")
                 print(format_composite_receipt(cr.composite, receipt))
                 print()
                 if receipt.final_program is not None:
@@ -4213,6 +4324,7 @@ def _dispatch_public_line(p: Program, line: str, interaction_id: str) -> Program
                 return p
             # Compile failure: report honestly, execute zero Dells.
             print()
+            print("  I did not run that, so nothing changed.")
             print(f"COMPILE FAILURE: {cr.error}")
             # LM-4: the failing clause's decomposition rides the
             # failure -- zero Dells executed, but the clause's
@@ -5334,10 +5446,107 @@ def _handle_connect_line(p, line: str, session):
     return p, session
 
 
-def run(owner: str = "Operator", do_load: bool = False) -> None:
+# --- Wave4-repl-ux: autosave / dirty-quit guard ---------------------
+# Unsaved work is never silently discarded: quit asks first (when a
+# person is at a terminal), scripts and EOF autosave and say so, and
+# the only way to throw work away is typing "quit discard" or
+# answering "no" at the prompt.
+_FINGERPRINT_DROP = frozenset({
+    "saved", "history", "history_outcomes", "history_dropped_total",
+    "history_dropped_prior_unknown", "history_truncated_total",
+    "outcome_ledger",
+})
+
+
+def _work_fingerprint(p: Program):
+    """Hash of everything save would persist, minus volatile records
+    (timestamps, history, outcome ledger). Dirty = fingerprint moved
+    since the last save/load/start, so declined or read-only lines
+    never trigger an autosave and real work always does. None means
+    "cannot tell" and is treated as dirty (fail safe)."""
+    try:
+        import hashlib
+        import json
+        from form.persist import serialize
+        data = {k: v for k, v in serialize(p).items()
+                if k not in _FINGERPRINT_DROP}
+        blob = json.dumps(data, sort_keys=True, default=str)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+    except Exception:
+        return None
+
+
+def _state_stamp(owner: str):
+    """(mtime, size) of the saved session file, or None if unsaved."""
+    try:
+        from form.persist import _path as _persist_path
+        import os as _os
+        st = _os.stat(_persist_path(owner))
+        return (st.st_mtime_ns, st.st_size)
+    except Exception:
+        return None
+
+
+def _autosave(p: Program, reason: str) -> bool:
+    """Save unsaved work and say so in plain words. True if saved."""
+    try:
+        from form import persist_rest
+        persist_rest.save(p)
+    except Exception as exc:
+        _say(f"Autosave FAILED ({reason}): {exc}")
+        _say("Your work was NOT saved. Type save to try again, "
+             "or quit discard to leave without saving.")
+        return False
+    _say(f"Autosaved your work ({reason}) — nothing was lost. "
+         "Type save anytime; help save explains.")
+    return True
+
+
+def _quit_guard(p: Program, dirty: bool, discard: bool = False) -> bool:
+    """True if the REPL may exit now. Never silently discards work."""
+    if discard:
+        if dirty:
+            _say("Leaving WITHOUT saving, as you typed (quit discard). "
+                 "Unsaved work from this session is thrown away.")
+        return True
+    if not dirty:
+        return True
+    import sys as _sys
+    if not _sys.stdin.isatty():
+        # Script / pipe: cannot ask, so save and say so.
+        _autosave(p, "quit with unsaved work")
+        return True
+    while True:
+        try:
+            answer = input(
+                "  You have unsaved work. Save before quitting? "
+                "[Y]es save / [n]o discard / [c]ancel stay: "
+            ).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            _autosave(p, "input closed at the save prompt")
+            return True
+        if answer in ("", "y", "yes", "save"):
+            if _autosave(p, "you chose to save"):
+                return True
+            return False  # save failed: stay so work is not lost
+        if answer in ("n", "no", "discard"):
+            _say("Discarding unsaved work, as you chose. "
+                 "Your last saved session is unchanged.")
+            return True
+        if answer in ("c", "cancel", "stay"):
+            _say("Staying — nothing was saved or thrown away.")
+            return False
+        _say("Please answer y (save), n (discard), or c (cancel).")
+
+
+def run(owner: str = "guest", do_load: bool = False) -> None:
     print()
     print("  Mandellamatrix — Mandell Origin")
     print("  Offline · Type tutorial  or  help")
+    print("  New here? whoami · help you · help words (plain meanings)")
+    print("  Quitting with unsaved work asks first, or autosaves — "
+          "nothing is silently lost.")
     print("  Try: create an idea called test")
     print("  Depth: explain create · la cresce 2")
     print("  Live: live  · look  · zoom <id>  · mode first-run|beginner|builder|depth")
@@ -5460,7 +5669,24 @@ def run(owner: str = "Operator", do_load: bool = False) -> None:
     # never the active session, its provider selection, or its dock.
     _connect = None
 
+    # Wave4: dirty = persisted-work fingerprint moved since the last
+    # save/load/start. A save/load/leave line that actually rewrote
+    # the session file re-baselines it (checked next turn).
+    _baseline = _work_fingerprint(p)
+    _pending_save_check = None  # (line_lower, stamp_before)
+
+    def _is_dirty() -> bool:
+        current = _work_fingerprint(p)
+        return current is None or _baseline is None \
+            or current != _baseline
+
     while True:
+        if _pending_save_check is not None:
+            _chk_line, _chk_stamp = _pending_save_check
+            _pending_save_check = None
+            if _chk_line == "load" or _state_stamp(owner) != _chk_stamp:
+                if re.search(r"\b(save|load)\b|^leave\b", _chk_line):
+                    _baseline = _work_fingerprint(p)
         # R7.2/R7.3/R7.4: scoped prompts. Active scoped modes are
         # session-only.
         if _studio is not None:
@@ -5498,10 +5724,18 @@ def run(owner: str = "Operator", do_load: bool = False) -> None:
                 _say("Connection session NOT saved (EOF). Nothing from "
                      "this session was persisted — use 'leave' inside "
                      "connect to persist the session.")
+            if _is_dirty():
+                _autosave(p, "input closed with unsaved work")
             break
         if not line:
             continue
-        if line.lower() in ("quit", "exit", "q"):
+        if re.search(r"\b(save|load)\b|^leave\b", line.lower()):
+            _pending_save_check = (line.lower(), _state_stamp(owner))
+        if line.lower() in ("quit", "exit", "q",
+                            "quit discard", "exit discard"):
+            if not _quit_guard(p, _is_dirty(),
+                               discard=line.lower().endswith("discard")):
+                continue
             # R7.2: explicit quit behavior in studio mode.
             if _studio is not None:
                 _say("Studio session NOT saved (quit). "
@@ -5699,7 +5933,7 @@ def main() -> None:
         print("Interactive Mandellamatrix REPL (prerelease).")
         print("Supported door: python3 launch.py [YourName]")
         return
-    owner = "Operator"
+    owner = "guest"
     do_load = False
     i = 0
     while i < len(argv):

@@ -2,8 +2,9 @@
 """
 Plant strong foundation ideas (detail + goals) into a profile session.
 
-Default owner: Worldwide (not Ace personal lore).
-Does not touch Main auto-evolve.
+Default owner: explicit guest. A named owner must be a
+registered principal (form.principals); typed names are not
+identities. Does not touch Main auto-evolve.
 
 Full worldwide catalog → DEV:
   python -m form.worldwide.plant_to_dev
@@ -92,8 +93,17 @@ SEEDS: List[Dict[str, Any]] = [
 ]
 
 
-def plant(owner: str = "Worldwide", persist: bool = True) -> Dict[str, Any]:
-    p = open_program(owner)
+def plant(owner: str = "guest", persist: bool = True,
+          guest: bool = False, actor=None) -> Dict[str, Any]:
+    # Identity + permission: owner is a registered principal or
+    # explicit guest; a named actor must hold "propose" via the
+    # registry (human or proposer seat; checker/guest refuse).
+    from form.principals import require_permission, resolve_owner
+    identity = resolve_owner(owner, guest=guest)
+    owner = identity["owner"]
+    if actor is not None:
+        require_permission(actor, "propose")
+    p = open_program(owner, guest=identity["is_guest"])
     planted = []
     for s in SEEDS:
         sc = strength_score(s["detail"], s["goals"])
@@ -112,12 +122,16 @@ def plant(owner: str = "Worldwide", persist: bool = True) -> Dict[str, Any]:
             "grade": grade_for(sc),
         })
     path = save(p) if persist else ""
-    return {"ok": True, "owner": owner, "planted": planted, "path": path}
+    return {"ok": True, "owner": owner, "planted": planted,
+            "path": path,
+            "principal_handle": identity["principal_handle"],
+            "is_guest": identity["is_guest"],
+            "identity_status": identity["identity_status"]}
 
 
 def smoke() -> bool:
     print("=== SEED STRONG IDEAS SMOKE ===")
-    out = plant("SeedSmoke", persist=False)
+    out = plant("guest:seed-smoke", persist=False)
     ok = out.get("ok") and len(out.get("planted", [])) >= 4
     print(f"[{'PASS' if ok else 'FAIL'}] planted {len(out.get('planted', []))}")
     for row in out.get("planted", []):
@@ -128,7 +142,8 @@ def smoke() -> bool:
 def main() -> None:
     if any(a in ("-h", "--help") for a in sys.argv[1:]):
         print("Usage: python3 -m form.seed_strong_ideas "
-              "[--owner NAME] --yes-plant | --smoke")
+              "[--owner HANDLE | --guest] [--actor HANDLE] "
+              "--yes-plant | --smoke")
         print("Plants seed ideas and SAVES over the owner's state;")
         print("--yes-plant is required. --smoke plants nothing.")
         return
@@ -138,11 +153,20 @@ def main() -> None:
         print("Refusing: planting saves over owner state. "
               "Re-run with --yes-plant if intended.", file=sys.stderr)
         raise SystemExit(2)
-    owner = "Worldwide"
+    owner = "guest"
+    actor = None
+    guest = "--guest" in sys.argv
     for i, a in enumerate(sys.argv):
         if a == "--owner" and i + 1 < len(sys.argv):
             owner = sys.argv[i + 1]
-    out = plant(owner, persist=True)
+        if a == "--actor" and i + 1 < len(sys.argv):
+            actor = sys.argv[i + 1]
+    from form.principals import RegistryError
+    try:
+        out = plant(owner, persist=True, guest=guest, actor=actor)
+    except RegistryError as exc:
+        print("Refused: %s" % exc, file=sys.stderr)
+        raise SystemExit(1)
     print(f"owner={out['owner']} path={out['path']}")
     for row in out["planted"]:
         print(f"  [{row['grade']}] {row['label']} strength={row['strength']}")

@@ -15,13 +15,20 @@ and a receipts timeline for everything you run.
 From the repository root:
 
 ```
-python3 -m gui.server --owner YourName --port 8765
+python3 -m gui.server --principal your-handle --port 8765
 ```
 
 Then open http://127.0.0.1:8765 in a browser.
 
-- `--owner` — whose program to open (default `Operator`).
-  You can switch owners inside the Studio (top-right).
+- `--principal HANDLE` — registered principal (see
+  `launch.py signup`) whose program to open. Default: the
+  registry's owner principal; if none exists, Studio starts with
+  no principal selected and you pick one top-right. An unknown
+  handle refuses to start. Identity is never a typed name:
+  `/api/owner` selects a registered principal by handle, and a
+  legacy typed `owner` field refuses. Programs are keyed by
+  handle; pre-registry programs under a typed name are not
+  silently adopted.
 - `--port` — default 8765. `--host` — default 127.0.0.1
   (local only).
 
@@ -57,7 +64,8 @@ acceptance items include the 16-atom cap, English
 
 ## Layout
 
-- **Transport bar** — engine status LED, owner switcher.
+- **Transport bar** — engine status LED, principal switcher
+  (registered principals only).
 - **Dell Rack** (left) — all 101 Dells, Core I (00–50),
   Core II (51–99), Omega (100), searchable by name, number
   or manor. Click one to inspect it — the rack is
@@ -85,6 +93,13 @@ acceptance items include the 16-atom cap, English
   owner disarms RUN — the armed chain belongs to the exact
   English and owner that landed it. Running does not confirm
   it.
+- **People & AI Seats** — every registered principal with
+  their AI seats (name, provider/model label, proposer/checker
+  role, owner badge), rendered from `GET /api/seats`. The
+  add-seat form and each seat's remove form POST to
+  `/api/seats` under the session token. The panel creates no
+  principals — signup is `launch.py signup`, named in the
+  empty state.
 - **AI Chain Of Thought (Seed)** — the read-only trace under
   the English box, syntax-tinted for inspection, scrollable
   and selectable for long chains. You never write this; there
@@ -99,7 +114,7 @@ acceptance items include the 16-atom cap, English
   list / object / null) and expand/collapse for long values.
   Click a row (or focus it and press Enter) to fill the
   English box with "what is <key>?" — filling runs nothing.
-- **Growth** tab — the owner's growth field through the
+- **Growth** tab — the principal's growth field through the
   canonical lens, grouped by stage in order (seed → sprout
   → stem → branch → leaf → fruit). Plants whose identity the
   lens cannot prove are grouped last under "NO STAGE CLAIM"
@@ -144,11 +159,14 @@ acceptance items include the 16-atom cap, English
   explains that growth appears as ideas are planted, and if
   the server cannot be reached the transport bar shows the
   connection error instead of a silent blank page.
-- Switching owners switches the whole program in the UI:
-  each owner has their own store, history and growth field.
-  (That is a UI statement — the local API takes the owner
-  from the request, gated by the session token; see the
-  server module docstring for the local security posture.)
+- Switching principals switches the whole program in the UI:
+  each principal has their own store, history and growth field,
+  keyed by handle. (That is a UI statement — the local API takes
+  the principal handle from the request and resolves it against
+  the registry, gated by the session token; see the server
+  module docstring for the local security posture. The local
+  registry records who you claim to be on your machine; it is
+  not authentication.)
 
 ## Testing
 
@@ -156,7 +174,7 @@ The Studio API has a regression suite that drives the real
 server over HTTP — assets, registry fidelity against the
 canonical Dell registry, parse refusals, proposal-door store
 round-trips, arbitrary-seed refusal, every shipped English
-example, growth-lens fidelity, owner isolation and error
+example, growth-lens fidelity, principal isolation and error
 states. The execute door itself (refusal matrix, replay pin,
 tampered/planted records, RUN SEED absence) is pinned by
 `form.english_dock_test`:

@@ -1099,6 +1099,19 @@ def save(program: Program, path: Optional[str] = None, *, reset: bool = False, _
     outside both (a named separate area, H2). This boundary
     is stated, not silently expanded.
     """
+    # Identity gate (Wave2): the program owner must still resolve
+    # to a registered principal or explicit guest (or the
+    # pre-registry migration path). Refused before any bytes move.
+    from form.principals import RegistryError as _RegistryError
+    from form.principals import resolve_owner as _resolve_owner
+    _identity = _resolve_owner(
+        program.owner, guest=bool(getattr(program, "is_guest", False)))
+    _handle = getattr(program, "principal_handle", None)
+    if _handle and _identity["principal_handle"] != _handle:
+        raise _RegistryError(
+            "program owner %r no longer resolves to principal %r; "
+            "refusing save under a swapped identity"
+            % (program.owner, _handle))
     from form.mandell.core_i_recovery import check_save_allowed
     check_save_allowed(program, "persist_rest.save")
     target = path or _path(program.owner)
@@ -1258,7 +1271,10 @@ def checkpoint(program: Program, *, reset: bool = False, _fail_at: Optional[str]
     return cp
 
 
-def list_checkpoints(owner: str) -> List[str]:
+def list_checkpoints(owner: str = "guest",
+                     guest: bool = False) -> List[str]:
+    from form.principals import resolve_owner as _resolve_owner
+    owner = _resolve_owner(owner, guest=guest)["owner"]
     prefix = f"program_{_safe_owner(owner)}_cp_"
     if not os.path.isdir(_STATE_DIR):
         return []
@@ -1634,7 +1650,7 @@ def _validate_program_data(data: Any, owner: str) -> str:
     return file_owner if file_owner is not None else owner
 
 
-def load(owner: str = "Operator", path: Optional[str] = None, activate: bool = True) -> Program:
+def load(owner: str = "guest", path: Optional[str] = None, activate: bool = True, guest: bool = False) -> Program:
     """READ > VALIDATE COMPLETE INPUT > PREPARE language > PREPARE Program > ASSERT OWNER/BINDING > SWAP > RETURN.
 
     Every step before the swap only builds private objects: a failure raises and leaves the bound owner, the
@@ -1649,6 +1665,11 @@ def load(owner: str = "Operator", path: Optional[str] = None, activate: bool = T
     reader never accepts a hybrid program/nursery pair.
     """
     assert_floor_intact()
+    # Identity gate (Wave2) first: registered principal or
+    # explicit guest (or pre-registry migration path); a refused
+    # identity runs no recovery and exposes no state.
+    from form.principals import resolve_owner as _resolve_owner
+    owner = _resolve_owner(owner, guest=guest)["owner"]
     # 72-34 / DD-12: on the DEFAULT path, refuse a proven foreign
     # owner BEFORE any recovery journal is replayed or state is
     # adopted — the shared safe-name file may belong to a colliding
@@ -3136,8 +3157,8 @@ def smoke() -> bool:
     from form.mandell.latinmandell import customize, root_of, clear_customs as cc
     from form.mandell.seed import CELLS, define_cell, expand_cell
     from form.avatar import Expression
-    p = open_program("PersistV7")
-    bind(p)  # owner-bound language: edits below belong to PersistV7, whatever owner was bound before
+    p = open_program("guest:persist-v7")
+    bind(p)  # owner-bound language: edits below belong to guest:persist-v7, whatever owner was bound before
     cc()
     p.place("biz", "Business", words="CRM", detail="field ops", goals=["reliability"], skin=Skin.BUILDING, x=1)
     p.avatar.step(3)
@@ -3149,7 +3170,7 @@ def smoke() -> bool:
     rec("save file", os.path.isfile(path))
     cc()
     CELLS.clear()
-    p2 = load("PersistV7")
+    p2 = load("guest:persist-v7")
     rec("units", "biz" in p2.cube.session.plane.units)
     u = p2.cube.session.plane.units["biz"]
     rec("detail", getattr(u, "detail", "") == "field ops")
