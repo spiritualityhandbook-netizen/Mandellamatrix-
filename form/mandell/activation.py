@@ -29,7 +29,9 @@ GREEK = {
 }
 TEMP_HORIZON = {"cold": 1, "warm": 2, "hot": 3}
 DIRECTIONS = ("forward", "back", "side", "up", "down", "in", "out")
-CELL_STORE = os.path.join(os.path.dirname(__file__), "..", "state", "mandell_cells.json")
+from form.state_paths import state_path as _state_path
+
+CELL_STORE = _state_path("mandell_cells.json")
 
 
 def greek_operator(name: str) -> Dict[str, Any]:

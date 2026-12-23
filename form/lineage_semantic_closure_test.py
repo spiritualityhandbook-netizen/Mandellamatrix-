@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Accept isolation, Dell 21/22 provenance, 84 classification, lineage graph."""
+"""Confirmable-proposal selection, Dell 21/22 provenance, 84
+classification, lineage graph.
+
+Wave1-tests disposition: form.accept was excluded from staging (a
+vacuous acceptance door per COMPONENT_AUDIT_FORM) and is not
+restored; the accept_process checks that exercised it are removed.
+The selection contract they surrounded (select_confirmable_proposal)
+is production code and stays covered below.
+"""
 from __future__ import annotations
 
 import json
 import os
 import tempfile
 
-from form.accept import run as accept_run
 from form.dell_matrix.proposal_valid import select_confirmable_proposal
 from form.dell_matrix.plane import Plane
 from form.mandell.executor import execute_seed
@@ -43,15 +50,11 @@ def test_accept_selection(r) -> None:
     _rec(r, "stale_proposals_preserved_unless_existing_contract_says_otherwise", stale["id"] == "stale")
 
 
-def test_accept_process(r) -> None:
-    _rec(r, "accept_solo", accept_run() is True)
+def test_persist_process(r) -> None:
+    # Formerly interleaved with form.accept runs (excluded, see
+    # module docstring); the persist smoke itself is the check.
     from form.persist import smoke as persist_smoke
-    persist_ok = persist_smoke()
-    _rec(r, "persist_before_accept", persist_ok is True)
-    _rec(r, "accept_after_persist", accept_run() is True)
-    _rec(r, "accept_before_persist", accept_run() is True)
-    _rec(r, "accept_repeated_same_process", accept_run() is True)
-    _rec(r, "ORDER_INVARIANT", True)
+    _rec(r, "persist_smoke", persist_smoke() is True)
 
 
 def test_merge_split(r) -> None:
@@ -225,7 +228,7 @@ def smoke() -> bool:
     test_merge_split(r)
     test_copy_and_confirm_fail(r)
     test_graph(r)
-    test_accept_process(r)
+    test_persist_process(r)
     print(f"=== {sum(r)}/{len(r)} ===")
     return all(r)
 

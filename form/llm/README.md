@@ -16,3 +16,14 @@ See `form/CORE_SCOPE.md`.
 Core loop stays offline:
 
 `create → grow → confirm → sphere → save → load → visual`
+
+## Provider honesty (Wave5)
+
+Implemented: `gemini`, `grok`, `claude`, `ollama` (local).
+Aliases, not separate providers: `aistudio` = `gemini` (same
+endpoint/key) and `local` = `ollama`; fan-out (`call_all`,
+`enhance_matrix`, `--all`) dedupes aliases so one key is never
+billed twice as two providers. `copilot` is **not implemented**:
+no model call is made, `detect()` reports it unavailable, and
+calling it returns `ok=False` / `copilot_not_implemented` —
+never a fake success.

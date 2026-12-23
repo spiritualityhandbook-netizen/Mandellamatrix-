@@ -76,6 +76,21 @@ Status: FORMALIZED executable state on `program.core_ii`.
 Not a 15-layer full-operator claim. Persistence/UI/hardware still open.
 Until/While/Parallel/Branch are real control records, not a full scheduler.
 
-## ADDRESS 101-999
+## ADDRESS 101-999 — FROZEN
 
-Reserved. See `address_space.py`. Do not execute as active operators.
+Frozen/reserved. See `address_space.py`. Do not execute as active
+operators, and do not allocate or promote a new Dell in 101-999:
+`registry.validate_registry()` (run at registry import) refuses a
+`DELLS` entry in that band. Historical aliases there are
+`RESERVED_NOT_ACTIVE` labels only.
+
+## Honest "101 Dells" breakdown
+
+101 is the registry count (00-100), not 101 equally substantive
+operators. Per `registry.py`'s machine-readable labels
+(`registry_honesty_summary()` derives the counts): 9 Dells are
+`MESSAGE_ONLY_BARE` (bare form is messages only), 7 are
+`OPERAND_THIN_ECHO` (labeled form echoes/thins its operand), 2 are
+honest refusals (44 Bridge, 47 Embed — `ok=False` with a named
+error), and only a subset has a typed signature. Quote the
+breakdown wherever the 101 number appears.

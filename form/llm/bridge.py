@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """
-Universal LLM bridge — cloud + local open-source (Ollama).
+LLM bridge — cloud + local open-source (Ollama), optional surface.
 
 44[Bridge] > 35[Discover] >> 04[Transform] :: LLMBridge
 
-Cloud (env keys):
-  gemini, aistudio, grok, claude, copilot
+Implemented providers (env keys): gemini, grok, claude.
+Aliases, never separate calls: aistudio = gemini (same endpoint
+and key), local = ollama. Fan-out (call_all / enhance_matrix)
+dedupes by canonical provider so one Google key is never billed
+twice as two "agreeing" AIs (Wave5, audit 07 D4).
+Copilot is NOT implemented: it never calls a model and always
+returns ok=False / copilot_not_implemented (audit 07 D3). It is
+kept in PROVIDERS only so old names fail by name, not silently.
 
 Local OSS:
   ollama / local  — http://127.0.0.1:11434  (no cloud key)
@@ -19,7 +25,6 @@ from typing import Any, Dict, List, Optional
 import json
 import os
 import shutil
-import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -31,6 +36,26 @@ except ImportError:
     from form.mandell.floor import FLOOR, assert_floor_intact
 
 PROVIDERS = ("ollama", "local", "gemini", "grok", "claude", "copilot", "aistudio")
+
+# Alias -> canonical provider. Aliases share endpoint + key with
+# their canonical provider, so fan-out must call at most one of
+# each alias group (double-billing guard).
+PROVIDER_ALIASES = {"local": "ollama", "aistudio": "gemini"}
+
+
+def _canonical(provider: str) -> str:
+    return PROVIDER_ALIASES.get(provider, provider)
+
+
+def _dedupe_providers(providers) -> List[str]:
+    """First name per canonical provider, order preserved."""
+    seen, out = set(), []
+    for p in providers:
+        canon = _canonical(p)
+        if canon not in seen:
+            seen.add(canon)
+            out.append(p)
+    return out
 
 
 @dataclass
@@ -206,7 +231,9 @@ class LLMBridge:
             "aistudio": bool(_env("GOOGLE_API_KEY", "GEMINI_API_KEY", "AISTUDIO_API_KEY")),
             "grok": bool(_env("XAI_API_KEY")),
             "claude": bool(_env("ANTHROPIC_API_KEY")),
-            "copilot": bool(_env("GITHUB_TOKEN", "GH_TOKEN")) or bool(shutil.which("gh")),
+            # Not implemented: a gh binary / token is not a model.
+            "copilot": False,
+            "copilot_implemented": False,
             "gh_cli": bool(shutil.which("gh")),
             "floor": list(FLOOR),
             "note": "Prefer ollama/local for offline. Cloud keys optional.",
@@ -345,9 +372,9 @@ class LLMBridge:
     def call_all(self, prompt: str, system: str = "") -> List[ProviderResult]:
         det = self.detect()
         out = []
-        for p in PROVIDERS:
-            if p == "local":
-                continue  # alias of ollama
+        # Dedupe aliases (local/aistudio): one call per canonical
+        # provider, so gemini+aistudio never double-bills Google.
+        for p in _dedupe_providers(PROVIDERS):
             if det.get(p):
                 out.append(self.call(p, prompt, system))
         return out
@@ -450,32 +477,14 @@ class LLMBridge:
                                     "requested_model": model})
 
     def _copilot(self, prompt: str, system: str) -> ProviderResult:
-        gh = shutil.which("gh")
-        if gh:
-            try:
-                text = prompt if not system else f"{system}\n\n{prompt}"
-                r = subprocess.run([gh, "auth", "status"], capture_output=True, text=True, timeout=15)
-                if r.returncode != 0:
-                    return ProviderResult("copilot", False, error="gh not authenticated — gh auth login")
-                return ProviderResult(
-                    "copilot",
-                    True,
-                    text=(
-                        "GitHub CLI ready. Interactive: gh copilot suggest \"...\"\n\n"
-                        f"Context preview:\n{text[:1500]}"
-                    ),
-                    meta={"gh": True},
-                )
-            except Exception as e:
-                return ProviderResult("copilot", False, error=str(e))
-        if _env("GITHUB_TOKEN", "GH_TOKEN"):
-            return ProviderResult(
-                "copilot",
-                True,
-                text="GITHUB_TOKEN set. Install: winget install GitHub.cli && gh auth login",
-                meta={"token": True},
-            )
-        return ProviderResult("copilot", False, error="install GitHub CLI or set GITHUB_TOKEN")
+        # No model is ever called here. A gh binary or token used
+        # to return ok=True with install instructions + a prompt
+        # echo (fake success, audit 07 D3); that is removed.
+        return ProviderResult(
+            "copilot", False,
+            error="copilot_not_implemented: no Copilot model call "
+                  "is made by this bridge",
+            meta={"implemented": False})
 
 
 SYSTEM_MATRIX = (
@@ -494,7 +503,10 @@ def enhance_matrix(
 ) -> Dict[str, Any]:
     assert_floor_intact()
     det = bridge.detect()
-    use = providers or [p for p in PROVIDERS if p != "local" and det.get(p)]
+    # Explicit lists are deduped too: ["gemini", "aistudio"] is
+    # one Google call, not two.
+    use = _dedupe_providers(
+        providers or [p for p in PROVIDERS if det.get(p)])
     results = []
     for p in use:
         if not det.get(p):

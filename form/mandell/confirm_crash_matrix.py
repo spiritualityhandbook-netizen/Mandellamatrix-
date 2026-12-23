@@ -28,6 +28,14 @@ REPO = os.path.dirname(REPO)  # now repo root
 sys.path.insert(0, REPO)
 os.chdir(REPO)
 
+# State lives outside the package (form/state_paths.py): resolve
+# through it, never a hardcoded form/state. Under regress the
+# child env points MANDELLAMATRIX_STATE_DIR at a fresh temp dir,
+# and subprocesses below inherit that env.
+from form.state_paths import state_dir as _state_dir  # noqa: E402
+
+STATE = _state_dir()
+
 RESULTS = []
 
 def rec(name, ok, detail=""):
@@ -35,14 +43,14 @@ def rec(name, ok, detail=""):
     print(f"[{'PASS' if ok else 'FAIL'}] {name} | {detail}", flush=True)
 
 def clean(owner):
-    for pat in [f'form/state/program_{owner}.json', f'form/state/nursery_{owner}.json']:
+    for pat in [f'program_{owner}.json', f'nursery_{owner}.json']:
         try:
-            os.remove(os.path.join(REPO, pat))
+            os.remove(os.path.join(STATE, pat))
         except OSError:
             pass
     # Clean checkpoint artifacts
     import glob
-    for f in glob.glob(os.path.join(REPO, f'form/state/*{owner}*')):
+    for f in glob.glob(os.path.join(STATE, f'*{owner}*')):
         try:
             if os.path.isfile(f):
                 os.remove(f)

@@ -98,7 +98,10 @@ scratch-owner probes, 2026-11-21, before this suite was written):
     2026-12-22 — plain English ("set tempo to 120") lands
     PENDING via /api/english and RUN PROPOSAL executes by landed
     pid, and the value round-trips through /api/state for that
-    owner only (a foreign owner's state stays empty).
+    registered principal only (a foreign principal's state
+    stays empty; typed-owner identity — --owner, ?owner=,
+    {"owner": ...}, state.owner — is retired, state.principal
+    names the handle).
     /api/growth nodes come from the server program's canonical
     plane units through the growth lens, and an unplanted node
     carries stage=None with stage_source="unplanted" — no
@@ -267,7 +270,12 @@ def main():
     geom_owner = f"JGeom{RUN}"
     many_owner = f"JMany{RUN}"
     studio_owner = f"JStudio{RUN}"
-    owners = (view_owner, geom_owner, many_owner, studio_owner)
+    # Studio identity is a registered principal handle, not the
+    # typed REPL owner string above.
+    studio_handle = f"jstudio{RUN}"
+    foreign_handle = f"jforeign{RUN}"
+    owners = (view_owner, geom_owner, many_owner, studio_owner,
+              studio_handle, foreign_handle)
     for o in owners:
         cleanup(o)
     server = None
@@ -278,8 +286,8 @@ def main():
         # verified-empty start).
         check("views_isolation_boundary_clean_start",
               all(state_files(o) == [] for o in owners),
-              "no state files exist for any of the four per-run "
-              "owners before the sessions start")
+              "no state files exist for any of the six per-run "
+              "owners/principals before the sessions start")
 
         # ---------------- J-07: create + positions -------------
         rc, out = run_repl(view_owner, [CA, CB, CC, CP, "save",
@@ -519,11 +527,20 @@ def main():
 
         # ---------------- J-13: Studio HTTP surface ------------
         rc, out = run_repl(studio_owner, [CA, CB, "save", "quit"])
+        # Register the Studio principals, then select by handle
+        # (--principal); typed-owner identity is retired.
+        from form.principals import Registry, RegistryError
+        for _handle, _display in ((studio_handle, "J Studio"),
+                                  (foreign_handle, "J Foreign")):
+            try:
+                Registry().signup(_handle, _display)
+            except RegistryError:
+                pass
         port = _free_port()
         base = f"http://127.0.0.1:{port}"
         server = subprocess.Popen(
-            [sys.executable, "-m", "gui.server", "--owner",
-             studio_owner, "--port", str(port)],
+            [sys.executable, "-m", "gui.server", "--principal",
+             studio_handle, "--port", str(port)],
             cwd=ROOT, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL)
         up = False
@@ -552,10 +569,10 @@ def main():
               "exactly the canonical 100-Dell registry")
         st_no, _ = _http(base, "POST", "/api/execute",
                          body={"seed": "9[Show]",
-                               "owner": studio_owner})
+                               "principal": studio_handle})
         st_stale, _ = _http(base, "POST", "/api/execute",
                             body={"seed": "9[Show]",
-                                  "owner": studio_owner},
+                                  "principal": studio_handle},
                             headers={"X-Studio-Token":
                                      "stale-token-value"})
         check("j13_studio_post_token_gate",
@@ -565,7 +582,7 @@ def main():
               "of the J-13 failure oracle")
         st_org, _ = _http(base, "POST", "/api/execute",
                           body={"seed": "9[Show]",
-                                "owner": studio_owner},
+                                "principal": studio_handle},
                           headers={"X-Studio-Token": token or "",
                                    "Origin":
                                    "http://evil.example:9999"})
@@ -577,20 +594,20 @@ def main():
         st_land, land_raw = _http(
             base, "POST", "/api/english",
             body={"english": "set tempo to 120",
-                  "owner": studio_owner},
+                  "principal": studio_handle},
             headers={"X-Studio-Token": token or ""})
         landed = json.loads(land_raw)
         st_ex, ex_raw = _http(base, "POST", "/api/execute",
                               body={"seed": landed.get("seed"),
                                     "pid": (landed.get("nursery")
                                             or {}).get("pid"),
-                                    "owner": studio_owner,
+                                    "principal": studio_handle,
                                     "origin": "ai_proposal"},
                               headers={"X-Studio-Token":
                                        token or ""})
         ex = json.loads(ex_raw)
         st_st, st_raw = _http(base, "GET",
-                              f"/api/state?owner={studio_owner}")
+                              f"/api/state?principal={studio_handle}")
         state = json.loads(st_raw).get("state") or {}
         check("j13_studio_execute_state_coherent",
               st_land == 200 and landed.get("ok") is True
@@ -603,26 +620,30 @@ def main():
               .get("tempo") == "120"
               and state.get("store", {}).get("tempo") == "120"
               and state.get("store_count") == 1
-              and state.get("owner") == studio_owner,
+              and (state.get("principal") or {}).get("handle")
+              == studio_handle
+              and "owner" not in state,
               "a landed-proposal execution through the Studio "
               "is the same truth in the execute response and "
               "in a fresh "
               "/api/state read — one canonical state per "
-              "owner inside the surface")
+              "principal inside the surface")
         st_ot, ot_raw = _http(base, "GET",
-                              f"/api/state?owner=JForeign{RUN}")
+                              f"/api/state?principal={foreign_handle}")
         other = json.loads(ot_raw).get("state") or {}
         st_bk, bk_raw = _http(base, "GET",
-                              f"/api/state?owner={studio_owner}")
+                              f"/api/state?principal={studio_handle}")
         back = json.loads(bk_raw).get("state") or {}
-        check("j13_studio_owner_isolation",
+        check("j13_studio_principal_isolation",
               other.get("store_count") == 0
+              and (other.get("principal") or {}).get("handle")
+              == foreign_handle
               and back.get("store", {}).get("tempo") == "120",
-              "a foreign owner's Studio state is empty and "
-              "the first owner's state is intact on return — "
-              "no cross-owner leakage through the surface")
+              "a foreign principal's Studio state is empty and "
+              "the first principal's state is intact on return "
+              "— no cross-principal leakage through the surface")
         st_gr, gr_raw = _http(base, "GET",
-                              f"/api/growth?owner={studio_owner}")
+                              f"/api/growth?principal={studio_handle}")
         growth = json.loads(gr_raw).get("growth") or {}
         nodes = growth.get("nodes") or []
         welcome_nodes = [n for n in nodes
