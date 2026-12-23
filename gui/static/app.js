@@ -3,19 +3,20 @@
 
 const $ = (sel) => document.querySelector(sel);
 const state = {
-  owner: "Operator",
+  principal: null,        // active registered principal handle (never a typed name)
+  principals: [],         // registry records from /api/seats
   dells: new Map(),       // num -> dell record
   selected: null,         // selected dell record
   receipts: [],           // session receipts, newest first
   lastParse: null,        // last canonical parse rendered on the canvas
   lastOutcome: null,      // per-atom outcomes of the last run (see below)
   lastRunSeed: null,      // exact seed text the last outcome belongs to
-  pendingProposal: null,  // landed Nursery proposal {seed, pid, owner, english} awaiting RUN PROPOSAL
+  pendingProposal: null,  // landed Nursery proposal {seed, pid, principal, english} awaiting RUN PROPOSAL
 };
 
 /* A pending English proposal is bound to the exact chain shown
    for review and its landed Nursery pid. Any path that replaces
-   the displayed chain (receipt/console trace display, owner
+   the displayed chain (receipt/console trace display, principal
    switch, a new English proposal) invalidates it, so RUN
    PROPOSAL can never execute a stale chain the user is no longer
    looking at (Codex P2 on former-repo PR 604). There is no seed-writing
@@ -105,6 +106,8 @@ function logConsoleRun(seed) {
   line.textContent = "> " + seed;
   line.title = "Show this chain trace — does not run it";
   line.tabIndex = 0;
+  line.setAttribute("role", "button");
+  line.setAttribute("aria-label", "Show chain trace " + seed + " — does not run it");
   line.addEventListener("click", () => showChainTrace(seed));
   line.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showChainTrace(seed); }
@@ -259,6 +262,8 @@ function renderRack(filter) {
       item.innerHTML = "<span class='dell-num'>" + String(dell.num).padStart(2, "0") + "</span>"
         + "<span class='dell-name'>" + dell.name + "</span>";
       item.title = (dell.manor || dell.name) + " — click to inspect";
+      if (state.selected && state.selected.num === dell.num)
+        item.setAttribute("aria-current", "true");
       item.addEventListener("click", () => selectDell(dell));
       group.appendChild(item);
     }
@@ -535,6 +540,8 @@ function renderStore(storeData) {
     tr.className = "store-row";
     tr.title = "Ask about this key in English — fills the box, runs nothing";
     tr.tabIndex = 0;
+    tr.setAttribute("role", "button");
+    tr.setAttribute("aria-label", "Ask about " + k + " in English — fills the box, runs nothing");
     tr.addEventListener("click", () => { const q = storeEnglishQuestion(k); if (q) fillEnglishBox(q); });
     tr.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -577,8 +584,9 @@ function renderStore(storeData) {
 
 function applyState(st) {
   if (!st) return;
-  state.owner = st.owner;
-  $("#owner-input").value = st.owner;
+  if (st.principal) state.principal = st.principal.handle;
+  const sel = $("#principal-select");
+  if (sel && state.principal) sel.value = state.principal;
   renderStore(st.store);
   const hist = $("#history-tail");
   if (hist) {
@@ -587,7 +595,8 @@ function applyState(st) {
       ? tail.map((h) => typeof h === "object" ? JSON.stringify(h) : String(h)).join("\n")
       : "(no program history yet)";
   }
-  setStatus("idle", "engine ready · owner " + st.owner
+  setStatus("idle", "engine ready · principal "
+    + (st.principal ? st.principal.display_name + " (@" + st.principal.handle + ")" : "none")
     + " · store " + st.store_count + " · plants " + st.plant_count
     + " · history " + st.history_count);
 }
@@ -615,6 +624,8 @@ function addReceipt(seed, result) {
     // row's rendered (ellipsized) text.
     row.title = "Show this chain trace — does not run it";
     row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", "Show chain trace " + r.seed + " — does not run it");
     row.addEventListener("click", () => showChainTrace(r.seed));
     row.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showChainTrace(r.seed); }
@@ -731,11 +742,11 @@ async function loadGrowth() {
   const el = $("#growth");
   el.innerHTML = "<p class='dim'>loading the field…</p>";
   try {
-    const data = await api("/api/growth?owner=" + encodeURIComponent(state.owner));
+    const data = await api("/api/growth?principal=" + encodeURIComponent(state.principal || ""));
     const nodes = (data.growth && data.growth.nodes) || [];
     el.innerHTML = "";
     if (!nodes.length) {
-      el.innerHTML = "<p class='dim'>No plants in this owner's field yet. Growth appears as ideas are planted and grown.</p>";
+      el.innerHTML = "<p class='dim'>No plants in this principal's field yet. Growth appears as ideas are planted and grown.</p>";
       return;
     }
     for (const [stage, items] of groupByStage(nodes)) {
@@ -757,6 +768,8 @@ async function loadGrowth() {
         card.querySelector(".plant-stage").textContent =
           node.stage ? ("stage: " + node.stage + (node.stage_source ? " · " + node.stage_source : "")) : "stage: —";
         card.tabIndex = 0;
+        card.setAttribute("role", "button");
+        card.setAttribute("aria-label", "Inspect plant " + (node.label || node.id));
         card.title = "Inspect this plant's proven facts";
         card.addEventListener("click", () => inspectPlant(node, card));
         card.addEventListener("keydown", (ev) => {
@@ -780,6 +793,8 @@ async function loadGrowth() {
 function switchView(name) {
   for (const tab of document.querySelectorAll(".tab")) {
     tab.classList.toggle("tab-active", tab.dataset.view === name);
+    tab.setAttribute("aria-selected",
+                     tab.dataset.view === name ? "true" : "false");
   }
   for (const view of document.querySelectorAll(".view")) {
     view.classList.toggle("view-hidden", view.id !== "view-" + name);
@@ -795,8 +810,15 @@ async function init() {
     renderRack("");
     refreshParse();
     loadRepresentations();
-    const st = await api("/api/state");
-    applyState(st.state);
+    await loadSeats();
+    if (state.principal) {
+      const st = await api("/api/state");
+      applyState(st.state);
+    } else {
+      setStatus("idle", state.principals.length
+        ? "select a principal (top right) to open their program"
+        : "no principals yet — sign up with launch.py signup, then Refresh seats");
+    }
     logConsole("Mandellamatrix Studio connected. 100 Dells in the rack.");
   } catch (err) {
     setStatus("error", "cannot reach the Studio server: " + err.message);
@@ -832,24 +854,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const english = $("#english-input").value.trim();
     const reading = $("#english-reading");
     if (!english) { reading.textContent = "Say something in English first."; return; }
+    if (!state.principal) {
+      reading.textContent = "Select a registered principal first (top right) — "
+        + "proposals land in that principal's Nursery. No principal, no landing.";
+      return;
+    }
     // Capture owner + English at THINK time: an owner switch or
     // an edit while the request is in flight must not arm RUN
     // for a proposal the user is no longer looking at.
-    const ownerAtThink = state.owner, englishAtThink = english;
+    const principalAtThink = state.principal, englishAtThink = english;
     clearPendingProposal();
     try {
       const data = await api("/api/english", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ english, owner: ownerAtThink }),
+        body: JSON.stringify({ english, principal: principalAtThink }),
       });
       if (!data.ok) { reading.textContent = data.error; return; }
-      if (state.owner !== ownerAtThink
+      if (state.principal !== principalAtThink
           || $("#english-input").value.trim() !== englishAtThink) {
         reading.textContent =
-          "The proposal landed PENDING under " + ownerAtThink
+          "The proposal landed PENDING under @" + principalAtThink
           + (data.nursery ? " (" + data.nursery.pid + ")" : "")
-          + " but was not armed, because the owner or English "
+          + " but was not armed, because the principal or English "
           + "changed while thinking. Say it again to review it.";
         return;
       }
@@ -857,7 +884,7 @@ document.addEventListener("DOMContentLoaded", () => {
       $("#seed-editor").value = data.seed;
       state.pendingProposal = { seed: data.seed,
                                 pid: data.nursery && data.nursery.pid,
-                                owner: ownerAtThink,
+                                principal: principalAtThink,
                                 english: englishAtThink };
       const landed = data.nursery
         ? " Landed PENDING in your Nursery (" + data.nursery.pid
@@ -874,11 +901,11 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#run-proposal-btn").addEventListener("click", async () => {
     const pending = state.pendingProposal;
     if (!pending) return;
-    if (pending.owner !== state.owner) {
+    if (pending.principal !== state.principal) {
       clearPendingProposal();
       $("#english-reading").textContent =
-        "The owner changed, so the pending proposal was "
-        + "disarmed. Say it in English again under this owner "
+        "The principal changed, so the pending proposal was "
+        + "disarmed. Say it in English again under this principal "
         + "to land a fresh one.";
       return;
     }
@@ -894,7 +921,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await api("/api/execute", { method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ seed: pending.seed, pid: pending.pid,
-                               owner: pending.owner,
+                               principal: pending.principal,
                                origin: "ai_proposal" }) });
       logConsoleRun(pending.seed);
       addReceipt(pending.seed, data.result); applyState(data.state);
@@ -948,26 +975,33 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.target.value) fillEnglishBox(e.target.value);
     e.target.value = "";
   });
-  $("#owner-apply").addEventListener("click", async () => {
-    const owner = $("#owner-input").value.trim();
-    if (!owner) return;
+  $("#principal-select").addEventListener("change", async (e) => {
+    const handle = e.target.value;
+    if (!handle) return;
     try {
       const data = await api("/api/owner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ owner }),
+        body: JSON.stringify({ handle }),
       });
+      state.principal = data.principal.handle;
       applyState(data.state);
       clearPendingProposal();
       state.lastOutcome = null;
       state.lastRunSeed = null;
       if (state.lastParse) renderChain(state.lastParse);
       state.receipts = [];
-      $("#receipts").innerHTML = "<p class='dim'>No runs yet for this owner.</p>";
+      $("#receipts").innerHTML = "<p class='dim'>No runs yet for this principal.</p>";
       if (!$("#view-growth").classList.contains("view-hidden")) loadGrowth();
-      logConsole("Switched owner to " + owner);
-    } catch (err) { setStatus("error", err.message); }
+      renderSeats();  // active marker follows the selection
+      logConsole("Switched principal to @" + handle);
+    } catch (err) {
+      setStatus("error", err.message);
+      e.target.value = state.principal || "";
+    }
   });
+  $("#seats-refresh").addEventListener("click", loadSeats);
+  $("#seat-add-form").addEventListener("submit", submitSeatAdd);
   for (const tab of document.querySelectorAll(".tab")) {
     tab.addEventListener("click", () => switchView(tab.dataset.view));
   }
@@ -975,6 +1009,173 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#console-clear").addEventListener("click", clearConsole);
   init();
 });
+
+/* ---------- People & AI seats ----------
+   Renders GET /api/seats (registered principals + their seats)
+   and wires the add/remove seat FORMS to the token-checked
+   POST /api/seats (api() attaches X-Studio-Token on every POST).
+   All registry text is rendered via textContent — a display
+   name or seat label is data, never markup. The panel creates
+   no principals: signup is launch.py signup, named in the
+   empty state instead of faked here. */
+
+function seatsStatus(text) {
+  const el = $("#seats-status");
+  if (el) el.textContent = text;
+}
+
+function renderSeats() {
+  const list = $("#seats-list");
+  if (!list) return;
+  list.innerHTML = "";
+  // Principal pickers (transport + add-seat form) mirror the registry.
+  for (const selId of ["#principal-select", "#seat-handle"]) {
+    const sel = $(selId);
+    if (!sel) continue;
+    const keep = selId === "#principal-select"
+      ? (state.principal || "") : sel.value;
+    sel.innerHTML = "";
+    const blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = selId === "#principal-select"
+      ? "— none selected —" : "— select a principal —";
+    sel.appendChild(blank);
+    for (const p of state.principals) {
+      const opt = document.createElement("option");
+      opt.value = p.handle;
+      opt.textContent = p.display_name + " (@" + p.handle + ")"
+        + (p.is_owner ? " · owner" : "");
+      sel.appendChild(opt);
+    }
+    sel.value = keep;
+  }
+  if (!state.principals.length) {
+    const empty = document.createElement("p");
+    empty.className = "dim";
+    empty.textContent = "No principals registered yet. Sign up first — "
+      + "run launch.py signup and name yourself (the first principal "
+      + "may claim owner) — then press Refresh. Studio never invents "
+      + "an identity, and seats hang off a named human.";
+    list.appendChild(empty);
+    return;
+  }
+  for (const p of state.principals) {
+    const block = document.createElement("div");
+    block.className = "principal-block"
+      + (p.handle === state.principal ? " principal-active" : "");
+    const head = document.createElement("div");
+    head.className = "principal-head";
+    const name = document.createElement("span");
+    name.className = "principal-name";
+    name.textContent = p.display_name;
+    const handle = document.createElement("span");
+    handle.className = "principal-handle";
+    handle.textContent = "@" + p.handle;
+    head.appendChild(name);
+    head.appendChild(handle);
+    if (p.is_owner) {
+      const badge = document.createElement("span");
+      badge.className = "seat-badge seat-badge-owner";
+      badge.textContent = "owner · certifies";
+      head.appendChild(badge);
+    }
+    if (p.handle === state.principal) {
+      const badge = document.createElement("span");
+      badge.className = "seat-badge";
+      badge.textContent = "active in Studio";
+      head.appendChild(badge);
+    }
+    block.appendChild(head);
+    const seats = Array.isArray(p.seats) ? p.seats : [];
+    if (!seats.length) {
+      const none = document.createElement("p");
+      none.className = "dim seats-none";
+      none.textContent = "No AI seats yet — add one below.";
+      block.appendChild(none);
+    }
+    for (const seat of seats) {
+      const row = document.createElement("div");
+      row.className = "seat-row";
+      const label = document.createElement("span");
+      label.className = "seat-label";
+      label.textContent = seat.name + " — " + seat.provider_model;
+      const role = document.createElement("span");
+      role.className = "seat-badge";
+      role.textContent = seat.role;
+      // Remove is a real form (handle+seat), intercepted to POST
+      // with the session token; without JS it cannot forge one.
+      const form = document.createElement("form");
+      form.className = "seat-remove-form";
+      form.addEventListener("submit", (e) =>
+        submitSeatRemove(e, p.handle, seat.name));
+      const btn = document.createElement("button");
+      btn.type = "submit";
+      btn.className = "btn btn-ghost seat-remove";
+      btn.textContent = "Remove";
+      btn.setAttribute("aria-label",
+        "Remove seat " + seat.name + " from @" + p.handle);
+      form.appendChild(btn);
+      row.appendChild(label);
+      row.appendChild(role);
+      row.appendChild(form);
+      block.appendChild(row);
+    }
+    list.appendChild(block);
+  }
+}
+
+async function loadSeats() {
+  try {
+    const data = await api("/api/seats");
+    state.principals = data.principals || [];
+    if (data.active_handle) state.principal = data.active_handle;
+    renderSeats();
+  } catch (err) {
+    seatsStatus("Seats unavailable: " + err.message);
+  }
+}
+
+async function submitSeatAdd(e) {
+  e.preventDefault();
+  const body = {
+    action: "add",
+    handle: $("#seat-handle").value,
+    seat: $("#seat-name").value.trim(),
+    provider_model: $("#seat-provider").value.trim(),
+    role: $("#seat-role").value,
+  };
+  try {
+    const data = await api("/api/seats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    state.principals = data.principals || state.principals;
+    renderSeats();
+    $("#seat-name").value = "";
+    $("#seat-provider").value = "";
+    seatsStatus("Seat “" + data.seat.name + "” (" + data.seat.role
+      + ") added for @" + body.handle + ".");
+  } catch (err) {
+    seatsStatus("Seat not added: " + err.message);
+  }
+}
+
+async function submitSeatRemove(e, handle, seatName) {
+  e.preventDefault();
+  try {
+    const data = await api("/api/seats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove", handle, seat: seatName }),
+    });
+    state.principals = data.principals || state.principals;
+    renderSeats();
+    seatsStatus("Seat “" + seatName + "” removed from @" + handle + ".");
+  } catch (err) {
+    seatsStatus("Seat not removed: " + err.message);
+  }
+}
 
 /* Ways to see it (E1 Studio wiring over the #617 catalog):
    plain-English buttons for every representation the engine can
@@ -1006,8 +1207,8 @@ async function showRepresentation(rep) {
   view.textContent = rep.label + " — " + rep.description + "\nloading…";
   try {
     const data = await api("/api/representation?id=" +
-      encodeURIComponent(rep.id) + "&owner=" +
-      encodeURIComponent(state.owner));
+      encodeURIComponent(rep.id) + "&principal=" +
+      encodeURIComponent(state.principal || ""));
     const text = JSON.stringify(data.data, null, 2);
     view.textContent = rep.label + " — " + rep.description + "\n" +
       (text.length > 12000 ? text.slice(0, 12000) + "\n… (truncated for display)" : text);

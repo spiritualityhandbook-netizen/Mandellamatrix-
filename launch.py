@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
-"""Mandellamatrix launcher — the front door.
+"""Mandellamatrix — the one CLI entry point.
 
-  python3 launch.py [YourName]     start the REPL as a principal
-  python3 launch.py signup <handle> <Display Name> [--owner]
-  python3 launch.py whoami [handle]
-  python3 launch.py seat add <handle> <seat> <provider/model> [proposer|checker]
-  python3 launch.py seat list <handle>
-  python3 launch.py seat remove <handle> <seat>
+Usage:
+  mandellamatrix [YourName]        start the REPL as a principal
+  mandellamatrix signup <handle> <Display Name> [--owner]
+  mandellamatrix whoami [handle]
+  mandellamatrix seat add <handle> <seat> <provider/model> [proposer|checker]
+  mandellamatrix seat list <handle>
+  mandellamatrix seat remove <handle> <seat>
+  mandellamatrix --help            this usage (exit 0, no state touched)
+  mandellamatrix --version         version (exit 0, no state touched)
+
+From a source checkout, `python3 launch.py ...` is the same door
+with the same arguments; installed, the `mandellamatrix` console
+script (pyproject.toml [project.scripts]) calls this module's
+main(). There is no second supported entry point.
+
+State lives outside the package: $MANDELLAMATRIX_STATE_DIR, or
+~/.mandellamatrix/state by default (legacy form/state is copied
+there once, intact, on first run; see form/state_paths.py).
 
 A human signs up, names themselves, and brings their own AIs
 (seats). Humans merge, AIs propose, only the owner certifies.
@@ -18,11 +30,25 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-os.chdir(ROOT)
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+# Source checkout only: run from the tree so relative data paths
+# resolve as before. Installed (site-packages, no pyproject.toml
+# beside this file), never chdir into the package directory.
+_SOURCE_TREE = os.path.isfile(os.path.join(ROOT, "pyproject.toml"))
+if _SOURCE_TREE:
+    os.chdir(ROOT)
+    if ROOT not in sys.path:
+        sys.path.insert(0, ROOT)
 
 USAGE = __doc__.strip()
+
+
+def _version():
+    try:
+        from form import __version__
+        return __version__
+    except Exception:
+        from importlib.metadata import version
+        return version("mandellamatrix")
 
 
 def _registry():
@@ -40,7 +66,7 @@ def _front_door(argv):
         if argv[0] == "signup":
             args = [a for a in argv[1:] if a != "--owner"]
             if len(args) < 2:
-                print("Usage: launch.py signup <handle> <Display Name> "
+                print("Usage: mandellamatrix signup <handle> <Display Name> "
                       "[--owner]", file=sys.stderr)
                 return 2
             principal = reg.signup(args[0], " ".join(args[1:]),
@@ -49,22 +75,26 @@ def _front_door(argv):
                 principal["display_name"], principal["handle"],
                 " — owner, certify rights" if principal["is_owner"]
                 else ""))
-            print("Bring your AIs: launch.py seat add %s <seat> "
+            print("Bring your AIs: mandellamatrix seat add %s <seat> "
                   "<provider/model> [proposer|checker]"
                   % principal["handle"])
             return 0
         if argv[0] == "whoami":
             if len(argv) > 1:
-                principal = reg.get(argv[1])
+                # Handle or unique display name (quoted, or split
+                # across argv: whoami FV Owner). Ambiguous display
+                # names raise RegistryError -> "Refused:" below.
+                who = " ".join(argv[1:])
+                principal = reg.find(who)
                 if principal is None:
-                    print("No principal %r. Sign up: launch.py signup "
-                          "%s <Display Name>" % (argv[1], argv[1]))
+                    print("No principal %r. Sign up: mandellamatrix signup "
+                          "%s <Display Name>" % (who, argv[1]))
                     return 1
                 targets = [principal]
             else:
                 targets = reg.principals()
                 if not targets:
-                    print("No principals yet. Sign up: launch.py signup "
+                    print("No principals yet. Sign up: mandellamatrix signup "
                           "<handle> <Display Name>")
                     return 0
             for p in targets:
@@ -78,10 +108,18 @@ def _front_door(argv):
             return 0
         # seat add|list|remove
         if len(argv) < 3:
-            print("Usage: launch.py seat add|list|remove <handle> ...",
+            print("Usage: mandellamatrix seat add|list|remove <handle> ...",
                   file=sys.stderr)
             return 2
         verb, handle = argv[1], argv[2]
+        # The seat target may be a handle or a unique display name
+        # (quoted); resolve to the handle the registry keys on.
+        # Unknown names fall through so seats/add/remove raise
+        # their usual "no principal" refusal; ambiguous display
+        # names raise RegistryError -> "Refused:" below.
+        principal = reg.find(handle)
+        if principal is not None:
+            handle = principal["handle"]
         if verb == "list":
             seats = reg.seats(handle)
             if not seats:
@@ -114,12 +152,30 @@ def _resolve_owner(name):
     Returning principals are recognized. A new name is offered
     signup (interactive) instead of silently becoming a principal;
     non-interactive runs proceed with a plain notice so scripts
-    and tests keep working.
+    and tests keep working. With no name and no single principal
+    to welcome back (and no first-run signup), the fallback is
+    explicit guest — never a typed "Operator" identity, which
+    the identity core refuses once any principal is registered.
     """
-    from form.principals import RegistryError
+    from form.principals import GUEST_OWNER, RegistryError, is_guest_owner
     reg = _registry()
+    if name and is_guest_owner(name):
+        print("  Running as explicit guest (%s) — no principal, "
+              "no permissions. Sign up: mandellamatrix signup "
+              "<handle> <Display Name>" % name)
+        return name
     if name:
-        principal = reg.get(name)
+        # Handle or unique display name: a returning principal is
+        # recognized either way and never re-offered signup. An
+        # ambiguous display name is refused, never guessed —
+        # fall back to explicit guest and say to use the handle.
+        try:
+            principal = reg.find(name)
+        except RegistryError as exc:
+            print("  Refused: %s" % exc)
+            print("  Running as explicit guest (%s) — relaunch with "
+                  "your handle to sign in as yourself." % GUEST_OWNER)
+            return GUEST_OWNER
         if principal is not None:
             print("  Welcome back, %s (%s)." % (principal["display_name"],
                                                 principal["handle"]))
@@ -134,7 +190,7 @@ def _resolve_owner(name):
                         claim_owner=reg.owner() is None
                         and not reg.principals())
                     print("  Signed up: %s (%s). Bring your AIs with "
-                          "'seat add' in the REPL or launch.py seat add."
+                          "'seat add' in the REPL or mandellamatrix seat add."
                           % (principal["display_name"],
                              principal["handle"]))
                     return principal["display_name"]
@@ -142,7 +198,7 @@ def _resolve_owner(name):
                     print("  Signup refused: %s" % exc)
         else:
             print("  Note: %r is not a registered principal. "
-                  "Sign up: python3 launch.py signup %s <Display Name>"
+                  "Sign up: python3 mandellamatrix signup %s <Display Name>"
                   % (name, name))
         return name
     principals = reg.principals()
@@ -162,22 +218,44 @@ def _resolve_owner(name):
                 return principal["display_name"]
             except RegistryError as exc:
                 print("  Signup refused: %s" % exc)
-    return "Operator"
+    print("  Running as explicit guest (%s) — no principal, "
+          "no permissions. Sign up: mandellamatrix signup "
+          "<handle> <Display Name>" % GUEST_OWNER)
+    return GUEST_OWNER
 
 
-def main():
-    argv = sys.argv[1:]
+def main(argv=None):
+    """The one CLI entry point. Returns an exit code.
+
+    --help/--version exit 0 and touch no state. Unknown flags and
+    extra arguments exit 2. signup/whoami/seat are subcommands;
+    anything else is at most one principal name for the REPL.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in ("-h", "--help"):
         print(USAGE)
-        return
+        return 0
+    if argv and argv[0] in ("-V", "--version"):
+        print("mandellamatrix %s (prerelease)" % _version())
+        return 0
+    if argv and argv[0] not in ("signup", "whoami", "seat"):
+        if argv[0].startswith("-"):
+            print("Unknown option: %s (try --help)" % argv[0],
+                  file=sys.stderr)
+            return 2
+        if len(argv) > 1:
+            print("Unexpected extra arguments: %s (try --help)"
+                  % " ".join(argv[1:]), file=sys.stderr)
+            return 2
+    # Real run from here: create/migrate state outside the package
+    # before anything reads it (registry, program, nursery).
+    from form.state_paths import ensure_state_dir
+    ensure_state_dir()
     code = _front_door(argv)
     if code is not None:
-        raise SystemExit(code)
-    if argv and argv[0].startswith("-"):
-        print("Unknown option: %s (try --help)" % argv[0], file=sys.stderr)
-        raise SystemExit(2)
+        return code
     print()
-    print("  Mandellamatrix — prerelease (experimental)")
+    print("  Mandellamatrix %s — prerelease (experimental)" % _version())
     owner = _resolve_owner(argv[0] if argv else None)
     print("  Offline. Type help for examples, or:")
     print("  create an idea called test")
@@ -192,7 +270,8 @@ def main():
     except Exception:
         do_load = False
     run(owner=owner, do_load=do_load)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

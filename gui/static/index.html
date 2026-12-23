@@ -8,53 +8,59 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<a class="skip-link" href="#english-input">Skip to “Say it in English”</a>
 <header id="transport">
-  <div class="brand"><span class="omega">Ω</span> DELLMATRIX <span class="studio">STUDIO</span></div>
+  <h1 class="brand"><span class="omega" aria-hidden="true">Ω</span> DELLMATRIX <span class="studio">STUDIO</span></h1>
   <div class="transport-center">
-    <span id="status-led" class="led led-idle" title="engine status"></span>
-    <span id="status-text" class="status-text">connecting…</span>
+    <span id="status-led" class="led led-idle" aria-hidden="true"></span>
+    <span id="status-text" class="status-text" role="status" aria-live="polite">connecting…</span>
   </div>
   <div class="transport-right">
-    <label class="owner-label" for="owner-input">OWNER</label>
-    <input id="owner-input" type="text" value="Operator" spellcheck="false">
-    <button id="owner-apply" class="btn btn-ghost">Open</button>
+    <label class="owner-label" for="principal-select">PRINCIPAL</label>
+    <select id="principal-select" aria-describedby="principal-hint">
+      <option value="">— none selected —</option>
+    </select>
+    <span id="principal-hint" class="sr-only">Registered principals only. Sign up with launch.py signup, then select yourself here; typing a name never creates an identity.</span>
   </div>
 </header>
 
 <main id="layout">
-  <aside id="rack-panel" class="panel">
+  <aside id="rack-panel" class="panel" aria-labelledby="rack-title">
     <div class="panel-head">
-      <span class="panel-title">DELL RACK</span>
-      <input id="rack-search" type="text" placeholder="search dells…" spellcheck="false">
+      <h2 class="panel-title" id="rack-title">DELL RACK</h2>
+      <label class="sr-only" for="rack-search">Search Dells by name, number or manor</label>
+      <input id="rack-search" type="search" placeholder="search dells…" spellcheck="false">
     </div>
     <div id="rack"></div>
   </aside>
 
   <section id="center-panel">
-    <nav id="view-tabs">
-      <button class="tab tab-active" data-view="studio">Studio</button>
-      <button class="tab" data-view="growth">Growth</button>
-      <button class="tab" data-view="console">Console</button>
+    <nav id="view-tabs" role="tablist" aria-label="Studio views">
+      <button class="tab tab-active" role="tab" id="tab-studio" aria-selected="true" aria-controls="view-studio" data-view="studio">Studio</button>
+      <button class="tab" role="tab" id="tab-growth" aria-selected="false" aria-controls="view-growth" data-view="growth">Growth</button>
+      <button class="tab" role="tab" id="tab-console" aria-selected="false" aria-controls="view-console" data-view="console">Console</button>
     </nav>
 
-    <div id="view-studio" class="view">
+    <div id="view-studio" class="view" role="tabpanel" aria-labelledby="tab-studio">
       <div class="panel canvas-panel">
-        <div class="panel-head"><span class="panel-title">FLOW CANVAS</span>
+        <div class="panel-head"><h2 class="panel-title">FLOW CANVAS</h2>
           <span id="canvas-hint" class="hint">your thought, moving through the flower</span>
-          <span id="canvas-verdict" class="verdict verdict-hidden"></span></div>
+          <span id="canvas-verdict" class="verdict verdict-hidden" role="status" aria-live="polite"></span></div>
         <div id="geometry"></div>
         <div id="chain"></div>
       </div>
       <div class="panel english-panel">
-        <div class="panel-head"><span class="panel-title">SAY IT IN ENGLISH</span>
+        <div class="panel-head"><h2 class="panel-title">SAY IT IN ENGLISH</h2>
           <span class="hint">you speak English · the seed below is the AI chain of thought, shown so you can inspect it</span></div>
         <div class="english-bar">
+          <label class="sr-only" for="english-input">Say it in English</label>
           <input id="english-input" type="text" autocomplete="off"
             placeholder="e.g. create a business plan, then nurture it, then show it">
           <button id="english-btn" class="btn btn-run">▶ THINK IT THROUGH</button>
           <button id="run-proposal-btn" class="btn btn-run" style="display:none">▶ RUN PROPOSAL</button>
         </div>
         <div class="english-examples-bar">
+          <label class="sr-only" for="english-examples">Example sentences (fills the English box, runs nothing)</label>
           <select id="english-examples" class="examples">
             <option value="">Try saying… (fills the English box, runs nothing)</option>
             <option value="create a business plan, then nurture it, then show it">create a business plan, then nurture it, then show it</option>
@@ -66,58 +72,95 @@
             <option value="what changed?">what changed?</option>
           </select>
         </div>
-        <div id="english-reading" class="english-reading"></div>
+        <div id="english-reading" class="english-reading" role="status" aria-live="polite"></div>
         <div class="dock-bar">
-          <span class="hint">AI DOCK — paste a free Gemini key once; the docked AI proposes chains, you stay sovereign</span>
-          <input id="ai-key-input" type="password" autocomplete="off" placeholder="Gemini API key">
+          <span class="hint" id="ai-dock-hint">AI DOCK — paste a free Gemini key once; the docked AI proposes chains, you stay sovereign</span>
+          <label class="sr-only" for="ai-key-input">Gemini API key</label>
+          <input id="ai-key-input" type="password" autocomplete="off" placeholder="Gemini API key" aria-describedby="ai-dock-hint">
           <button id="ai-key-btn" class="btn btn-ghost">Dock AI</button>
         </div>
       </div>
       <div class="panel representations-panel">
-        <div class="panel-head"><span class="panel-title">WAYS TO SEE IT</span>
+        <div class="panel-head"><h2 class="panel-title">WAYS TO SEE IT</h2>
           <span class="hint">every way Mandellamatrix can picture a thought — pick one, it only looks, it runs nothing</span></div>
         <div id="representations" class="representations"></div>
-        <pre id="representation-view" class="representation-view">Pick a way of seeing above.</pre>
+        <pre id="representation-view" class="representation-view" aria-live="polite">Pick a way of seeing above.</pre>
+      </div>
+      <div class="panel seats-panel" aria-labelledby="seats-title">
+        <div class="panel-head"><h2 class="panel-title" id="seats-title">PEOPLE &amp; AI SEATS</h2>
+          <span class="hint">named humans bring their own AIs · humans merge, AIs propose, only the owner certifies · a seat records a provider/model label, never a key</span>
+          <button id="seats-refresh" class="btn btn-ghost" type="button">Refresh</button></div>
+        <div id="seats-list" class="seats-list">
+          <p class="dim">Loading principals…</p>
+        </div>
+        <form id="seat-add-form" class="seat-add-form">
+          <div class="seat-field">
+            <label for="seat-handle">Principal</label>
+            <select id="seat-handle" name="handle" required>
+              <option value="">— select a principal —</option>
+            </select>
+          </div>
+          <div class="seat-field">
+            <label for="seat-name">Seat name</label>
+            <input id="seat-name" name="seat" type="text" required maxlength="48"
+              autocomplete="off" placeholder="e.g. Keeper">
+          </div>
+          <div class="seat-field">
+            <label for="seat-provider">Provider / model label</label>
+            <input id="seat-provider" name="provider_model" type="text" required maxlength="80"
+              autocomplete="off" placeholder="e.g. Anthropic / Muse">
+          </div>
+          <div class="seat-field">
+            <label for="seat-role">Role</label>
+            <select id="seat-role" name="role">
+              <option value="proposer">proposer — may propose only</option>
+              <option value="checker">checker — may check only</option>
+            </select>
+          </div>
+          <button class="btn btn-run" type="submit">Add seat</button>
+        </form>
+        <p id="seats-status" class="seats-status" role="status" aria-live="polite"></p>
       </div>
       <div class="panel editor-panel">
-        <div class="panel-head"><span class="panel-title">AI CHAIN OF THOUGHT (SEED)</span>
+        <div class="panel-head"><h2 class="panel-title">AI CHAIN OF THOUGHT (SEED)</h2>
           <span class="hint">inspectable trace only — you never write this</span></div>
         <div class="editor-wrap">
           <pre id="seed-highlight" aria-hidden="true"><code id="seed-highlight-code"></code></pre>
+          <label class="sr-only" for="seed-editor">AI chain of thought (seed), read-only trace</label>
           <textarea id="seed-editor" rows="3" readonly spellcheck="false"
             placeholder="The AI chain of thought will appear here — a read-only trace you can inspect. You never write this."></textarea>
         </div>
       </div>
     </div>
 
-    <div id="view-growth" class="view view-hidden">
+    <div id="view-growth" class="view view-hidden" role="tabpanel" aria-labelledby="tab-growth">
       <div class="panel growth-panel">
-        <div class="panel-head"><span class="panel-title">GROWTH FIELD</span>
+        <div class="panel-head"><h2 class="panel-title">GROWTH FIELD</h2>
           <span class="hint">click a plant to inspect its proven facts in the inspector</span>
           <button id="growth-refresh" class="btn btn-ghost">Refresh</button></div>
         <div id="growth"></div>
       </div>
     </div>
 
-    <div id="view-console" class="view view-hidden">
+    <div id="view-console" class="view view-hidden" role="tabpanel" aria-labelledby="tab-console">
       <div class="panel console-panel">
-        <div class="panel-head"><span class="panel-title">CONSOLE</span>
+        <div class="panel-head"><h2 class="panel-title">CONSOLE</h2>
           <span class="hint">each run ends with a one-line summary from its real receipts · click a run line to show its chain trace — it does not run</span>
           <button id="console-clear" class="btn btn-ghost">Clear console</button></div>
-        <pre id="console-log"></pre>
-        <div class="panel-head"><span class="panel-title">PROGRAM HISTORY — LATEST</span></div>
-        <pre id="history-tail">(no program history yet)</pre>
+        <pre id="console-log" aria-label="Console log"></pre>
+        <div class="panel-head"><h2 class="panel-title">PROGRAM HISTORY — LATEST</h2></div>
+        <pre id="history-tail" aria-label="Program history, latest">(no program history yet)</pre>
       </div>
     </div>
   </section>
 
   <aside id="right-dock">
     <div class="panel" id="inspector-panel">
-      <div class="panel-head"><span class="panel-title">INSPECTOR</span></div>
+      <div class="panel-head"><h2 class="panel-title">INSPECTOR</h2></div>
       <div id="inspector"><p class="dim">Select a Dell in the rack to inspect it, or say something in English.</p></div>
     </div>
     <div class="panel" id="store-panel">
-      <div class="panel-head"><span class="panel-title">STORE</span>
+      <div class="panel-head"><h2 class="panel-title">STORE</h2>
         <span class="hint">click a row to ask about its key in English — fills the box, runs nothing</span>
         <span id="store-count" class="hint"></span></div>
       <div id="store"></div>
@@ -126,7 +169,7 @@
 </main>
 
 <footer id="receipts-panel" class="panel">
-  <div class="panel-head"><span class="panel-title">RECEIPTS</span>
+  <div class="panel-head"><h2 class="panel-title">RECEIPTS</h2>
     <span class="hint">every run this session — newest first · click a receipt to show its chain trace (does not run it)</span></div>
   <div id="receipts"><p class="dim">No runs yet. Your executions will land here with their receipts.</p></div>
 </footer>

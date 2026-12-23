@@ -1,8 +1,12 @@
-# Mandellamatrix — prerelease packaging skeleton.
+# Mandellamatrix — prerelease packaging.
 # The core is standard-library only; there are no runtime dependencies.
-# This file is the single version authority going forward. The wheel
-# allowlist and console entry point land with the packaging phase;
-# until then the supported entry is: python3 launch.py YourName
+# This file is the single version authority: [project] version below.
+# form.__version__ reads it back from installed metadata (source
+# checkouts use a matching fallback literal in form/__init__.py).
+# One CLI entry point: the `mandellamatrix` console script, which
+# calls launch.main — the same door as `python3 launch.py` in a
+# source checkout. User state lives outside the package
+# ($MANDELLAMATRIX_STATE_DIR or ~/.mandellamatrix/state).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -16,11 +20,21 @@ requires-python = ">=3.10"
 license = { text = "MIT" }  # CC BY-SA 4.0 data carve-out: see NOTICE
 dependencies = []
 
-# Single CLI entry (planned): one argparse front door replacing the
-# current launch.py / python -m form split. Wired when the CLI
-# unification lands; do not rely on it in prerelease.
-# [project.scripts]
-# mandellamatrix = "form.cli:main"
+[project.scripts]
+mandellamatrix = "launch:main"
+
+# launch.py ships as a top-level module so the console script and
+# the source-checkout door are literally the same code.
+[tool.setuptools]
+py-modules = ["launch"]
 
 [tool.setuptools.packages.find]
 include = ["form*", "gui*"]
+
+# Runtime data files. User state is never package data: it lives in
+# the state directory, and MANIFEST.in prunes any legacy form/state.
+[tool.setuptools.package-data]
+form = ["*.md", "mandell/*.json", "mandell/*.md",
+        "dell_matrix/assets/**/*.html", "dell_matrix/assets/**/*.css",
+        "dell_matrix/assets/**/*.js"]
+gui = ["static/*"]
