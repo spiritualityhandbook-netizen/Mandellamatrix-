@@ -20,7 +20,9 @@ from .seed import CELLS, BULLET, MANDELLMOJI, FLOW_OPS, define_cell, link_cell, 
 from .registry import DELLS
 from .floor import FLOOR, assert_floor_intact
 
-CELL_FILE = os.path.join(os.path.dirname(__file__), "..", "state", "mandell_cell_graph.json")
+from form.state_paths import state_path as _state_path
+
+CELL_FILE = _state_path("mandell_cell_graph.json")
 MOJI_REGISTRY = {
     MANDELLMOJI["Chain"]: {"canonical": ">", "category": "flow", "display_only": True},
     MANDELLMOJI["Chainlink"]: {"canonical": BULLET, "category": "set", "display_only": True},

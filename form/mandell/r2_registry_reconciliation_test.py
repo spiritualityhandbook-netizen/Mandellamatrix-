@@ -161,6 +161,32 @@ def run_all():
           registry.execution_standing("007")["standing"] == "ACTIVE"
           and registry.execution_standing("007")["dell"] == 7)
 
+    # 7. Wave5 freeze + honesty: 101-999 allocation is refused by
+    # validation, and the "101" breakdown is derived from the sets.
+    check("validate_registry live clean",
+          registry.validate_registry() == [])
+    poisoned = dict(registry.DELLS)
+    poisoned[101] = {"name": "Sneaky", "manor": "must not allocate"}
+    errs = registry.validate_registry(dells=poisoned)
+    check("validate_registry refuses Dell 101 (frozen band)",
+          any("frozen_address_allocated" in e for e in errs))
+    errs = registry.validate_registry(
+        reserved={100: {"name": "Overlap"}})
+    check("validate_registry refuses reserved/active overlap",
+          any("outside_frozen_band" in e or "also_active" in e
+              for e in errs))
+    summary = registry.registry_honesty_summary()
+    check("honesty summary counts derived from label sets",
+          summary["registered_dells"] == 101
+          and summary["message_only_bare_count"]
+              == len(registry.MESSAGE_ONLY_BARE) == 9
+          and summary["operand_thin_echo_count"]
+              == len(registry.OPERAND_THIN_ECHO) == 7
+          and summary["honest_refusals"] == [44, 47]
+          and summary["typed_signature_count"]
+              + summary["untyped_count"] == 101
+          and summary["frozen_address_range"] == "101-999")
+
     print(f"R2-REGISTRY: {sum(1 for _, c in CHECKS if c)}/{len(CHECKS)} GREEN")
 
 

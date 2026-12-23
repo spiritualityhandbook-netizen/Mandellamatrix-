@@ -20,6 +20,13 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
+sys.path.insert(0, REPO)
+
+# State lives outside the package (form/state_paths.py): resolve
+# through it, never a hardcoded form/state. Under regress the
+# child env points MANDELLAMATRIX_STATE_DIR at a fresh temp dir;
+# phase subprocesses inherit that env, so all phases share it.
+from form.state_paths import ensure_state_dir, state_path  # noqa: E402
 CANDIDATE_BASE = "416620d996acebc5bbcff5e8de7376b737642a9e"
 OWNER = "P4ACCEPT"
 IDS = ["acc_river", "acc_stream", "acc_meadow", "acc_stone"]
@@ -37,11 +44,11 @@ def rec(name, ok, detail=""):
 def clean():
     from form.persist import _safe_owner
     import shutil
-    d = os.path.join(REPO, "form/state", f"ideas_{_safe_owner(OWNER)}")
+    d = state_path(f"ideas_{_safe_owner(OWNER)}")
     shutil.rmtree(d, ignore_errors=True)
     for suffix in (f"program_{OWNER}.json", f"nursery_{OWNER}.json"):
         try:
-            os.remove(os.path.join(REPO, "form/state", suffix))
+            os.remove(state_path(suffix))
         except OSError:
             pass
     try:
@@ -126,7 +133,8 @@ def phase2_update_settle():
     from form.persist_rest import save
     save(prog)
     # record positions for fresh-process comparison
-    with open(os.path.join(REPO, "form/state", f"p4accept_pos_{OWNER}.json"),
+    ensure_state_dir()
+    with open(state_path(f"p4accept_pos_{OWNER}.json"),
               "w") as f:
         import json
         json.dump({i: [plane.units[i].x, plane.units[i].y] for i in IDS}, f)
@@ -158,7 +166,7 @@ def phase3_change_info():
     rec("change::storm_bounded", _disp <= 5 * (MAX_DISP_PER_TICK * 1.26 + 1.0),
         f"max 5-tick displacement={_disp:.4f} cap/tick={MAX_DISP_PER_TICK}")
     save(prog)
-    with open(os.path.join(REPO, "form/state", f"p4accept_pos2_{OWNER}.json"),
+    with open(state_path(f"p4accept_pos2_{OWNER}.json"),
               "w") as f:
         import json
         json.dump({i: [plane.units[i].x, plane.units[i].y] for i in IDS}, f)
@@ -176,7 +184,7 @@ def phase3_change_info():
                       for i in IDS},
         "stream_neighbors": sorted(_nbrs),
     }
-    with open(os.path.join(REPO, "form/state", f"p4accept_sem_{OWNER}.json"),
+    with open(state_path(f"p4accept_sem_{OWNER}.json"),
               "w") as f:
         import json
         json.dump(snap, f)
@@ -187,8 +195,7 @@ def phase4_fresh_verify():
     import json
     prog = load(OWNER)  # FRESH PROCESS load
     plane = prog.cube.session.plane
-    pos1 = json.load(open(os.path.join(
-        REPO, "form/state", f"p4accept_pos2_{OWNER}.json")))
+    pos1 = json.load(open(state_path(f"p4accept_pos2_{OWNER}.json")))
     same = all(
         abs(plane.units[i].x - pos1[i][0]) < 1e-9
         and abs(plane.units[i].y - pos1[i][1]) < 1e-9 for i in IDS)
@@ -198,8 +205,7 @@ def phase4_fresh_verify():
     # SEMANTIC TRUTH UNCHANGED
     from form.dell_matrix import canonical_lifecycle
     from form.mandell.semantic_graph import SemanticGraph
-    sem0 = json.load(open(os.path.join(
-        REPO, "form/state", f"p4accept_sem_{OWNER}.json")))
+    sem0 = json.load(open(state_path(f"p4accept_sem_{OWNER}.json")))
     try:
         _nbrs = SemanticGraph.load(OWNER).association_neighbor_ids(
             "acc_stream")
@@ -222,11 +228,11 @@ def phase4_fresh_verify():
                    f"p4accept_pos2_{OWNER}.json",
                    f"p4accept_sem_{OWNER}.json"):
         try:
-            os.remove(os.path.join(REPO, "form/state", suffix))
+            os.remove(state_path(suffix))
         except OSError:
             pass
     rec("fresh::cleanup", not any(
-        os.path.exists(os.path.join(REPO, "form/state", s))
+        os.path.exists(state_path(s))
         for s in (f"p4accept_pos_{OWNER}.json",
                   f"p4accept_pos2_{OWNER}.json",
                   f"p4accept_sem_{OWNER}.json")))

@@ -14,6 +14,15 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, REPO)
 os.chdir(REPO)
 
+# State lives outside the package (form/state_paths.py): resolve
+# through it, never a hardcoded form/state. Under regress the
+# child env points MANDELLAMATRIX_STATE_DIR at a fresh temp dir;
+# embedded subprocess scripts inherit that env and resolve the
+# same directory via form.state_paths.state_path.
+from form.state_paths import state_dir as _state_dir  # noqa: E402
+
+STATE = _state_dir()
+
 def run_script(name, code, timeout=60):
     """Run a multiline script, compiled first. Returns (rc, stdout, stderr)."""
     # Write to temp file for compilation check
@@ -34,13 +43,13 @@ def run_script(name, code, timeout=60):
 
 def clean(owner):
     for pat in [
-        'form/state/program_%s.json' % owner,
-        'form/state/nursery_%s.json' % owner,
-        'form/state/confirm_%s.journal.json' % owner,
-        'form/state/supersede_%s.journal.json' % owner,
+        'program_%s.json' % owner,
+        'nursery_%s.json' % owner,
+        'confirm_%s.journal.json' % owner,
+        'supersede_%s.journal.json' % owner,
     ]:
         try:
-            os.remove(os.path.join(REPO, pat))
+            os.remove(os.path.join(STATE, pat))
         except OSError:
             pass
 
@@ -55,6 +64,7 @@ def t01():
     setup = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 p = open_program(%r)
@@ -69,12 +79,12 @@ print('PID:' + pr.id)
         clean(o); return
     pid = out.split("PID:")[1].strip().split()[0]
     # Corrupt units
-    pp = os.path.join(REPO, 'form/state/program_%s.json' % o)
+    pp = os.path.join(STATE, 'program_%s.json' % o)
     d = json.load(open(pp))
     d['plane']['units'] = "NOT_A_DICT"
     json.dump(d, open(pp, 'w'))
     # Write journal with real pid
-    jp = os.path.join(REPO, 'form/state/confirm_%s.journal.json' % o)
+    jp = os.path.join(STATE, 'confirm_%s.journal.json' % o)
     json.dump({
         "journal_version": 1,
         "operation": "confirm_proposal",
@@ -88,6 +98,7 @@ print('PID:' + pr.id)
     load = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import RollbackRecoveryError
 try:
@@ -111,6 +122,7 @@ def t02():
     setup = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 p = open_program(%r)
@@ -124,11 +136,11 @@ print('PID:' + pr.id)
         rec("02_missing_member", False, "setup failed")
         clean(o); return
     pid = out.split("PID:")[1].strip().split()[0]
-    pp = os.path.join(REPO, 'form/state/program_%s.json' % o)
+    pp = os.path.join(STATE, 'program_%s.json' % o)
     d = json.load(open(pp))
     del d['plane']
     json.dump(d, open(pp, 'w'))
-    jp = os.path.join(REPO, 'form/state/confirm_%s.journal.json' % o)
+    jp = os.path.join(STATE, 'confirm_%s.journal.json' % o)
     json.dump({
         "journal_version": 1, "operation": "confirm_proposal", "owner": o,
         "proposal_id": pid, "phase": "prepared",
@@ -137,6 +149,7 @@ print('PID:' + pr.id)
     load = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import RollbackRecoveryError
 try:
@@ -159,6 +172,7 @@ def t03():
     setup = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 p = open_program(%r)
@@ -172,7 +186,7 @@ print('PID:' + pr.id)
         rec("03_foreign_owner", False, "setup failed")
         clean(o); return
     pid = out.split("PID:")[1].strip().split()[0]
-    jp = os.path.join(REPO, 'form/state/confirm_%s.journal.json' % o)
+    jp = os.path.join(STATE, 'confirm_%s.journal.json' % o)
     json.dump({
         "journal_version": 1, "operation": "confirm_proposal",
         "owner": "DIFFERENT_OWNER",  # Mismatch!
@@ -182,6 +196,7 @@ print('PID:' + pr.id)
     load = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import RollbackRecoveryError
 try:
@@ -204,6 +219,7 @@ def t04():
     code = """
 import sys, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.dell_matrix.nursery import owner_nursery_path
@@ -234,6 +250,7 @@ def t05():
     code = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 p = open_program(%r)
@@ -259,6 +276,7 @@ def t06():
     code = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form.mandell import supersession as S
 p = open_program(%r)
@@ -279,6 +297,7 @@ def t07():
     setup = """
 import sys, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_confirm_intent
@@ -304,6 +323,7 @@ print('PID:' + pid)
     load1 = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 p = persist_rest.load(%r, activate=False)
 print('ST1:' + p.nursery.proposals[%r].status)
@@ -312,6 +332,7 @@ print('ST1:' + p.nursery.proposals[%r].status)
     load2 = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 p = persist_rest.load(%r, activate=False)
 print('ST2:' + p.nursery.proposals[%r].status)
@@ -327,6 +348,7 @@ def t08():
     code = """
 import sys
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form.mandell import supersession as S
 from form import persist_rest
@@ -356,6 +378,7 @@ def t09():
     setup = """
 import sys, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_confirm_intent
@@ -381,6 +404,7 @@ print('PID_A:' + pid_a)
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _confirm_journal_path
 try:
@@ -402,6 +426,7 @@ def t10():
     setup = """
 import sys, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_confirm_intent
@@ -433,6 +458,7 @@ print('PID:' + pid)
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _confirm_journal_path, RollbackRecoveryError
 try:
@@ -463,6 +489,7 @@ def t11():
     setup = """
 import sys, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_confirm_intent
@@ -493,6 +520,7 @@ print('PID_A:' + pid_a)
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _confirm_journal_path, RollbackRecoveryError
 try:
@@ -527,6 +555,7 @@ import sys, os, json, hashlib
 REPO_DIR = __REPO__
 OWNER_ID = __OWNER__
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.dell_matrix import confirm_lineage
@@ -543,7 +572,7 @@ pid = pr.id
 p.nursery.save()
 persist_rest.save(p)
 
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 from form.persist import _path as _ppath
 ppath = _ppath(OWNER_ID)
 baseline_nursery = fp_bytes(npath)
@@ -732,6 +761,7 @@ import sys, json, os
 REPO_DIR = %r
 OWNER_ID = %r
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form.mandell.core_i_recovery import write_confirm_intent
 p = open_program(OWNER_ID)
@@ -742,7 +772,7 @@ p.nursery.save()
 write_confirm_intent(OWNER_ID, pid)
 # Persist Nursery as confirmed; Program remains absent
 # Nursery saves proposals directly under their IDs (not under 'proposals' key)
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 nd = json.load(open(npath))
 # Assert precondition: proposal exists and is pending
 assert pid in nd, "Proposal not in nursery"
@@ -751,7 +781,7 @@ assert nd[pid].get('status') == 'pending', "Proposal not pending"
 nd[pid]['status'] = 'confirmed'
 json.dump(nd, open(npath, 'w'))
 # Assert precondition: Program is absent
-ppath = os.path.join(REPO_DIR, 'form', 'state', 'program_' + OWNER_ID + '.json')
+ppath = _state_path('program_' + OWNER_ID + '.json')
 assert not os.path.exists(ppath), "Program should be absent"
 # Assert precondition: journal records expected OLD fingerprints
 from form.mandell.core_i_recovery import _confirm_journal_path
@@ -771,6 +801,7 @@ print('PRECONDITIONS_OK')
     load = """
 import sys, os, json
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _confirm_journal_path, RollbackRecoveryError
 jpath = _confirm_journal_path(%r)
@@ -816,6 +847,7 @@ REPO_DIR = %r
 OWNER_ID = %r
 STATE_PATH = %r
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell import supersession
@@ -873,7 +905,7 @@ succ_id = jd.get('new_id')
 assert succ_id, "no new_id"
 print('JOURNAL_RETAINED')
 
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 nd = json.load(open(npath))
 # Director exact assertions:
 assert old_id in nd, "old_id not in nd"
@@ -914,6 +946,7 @@ print('SETUP_DONE')
         restart = """
 import sys, os, json, hashlib
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 STATE_PATH = %r
 with open(STATE_PATH) as f:
     state = json.load(f)
@@ -933,7 +966,7 @@ for attempt in [1, 2]:
         # Verify evidence unchanged
         jd = json.load(open(jpath))
         assert fp(jd) == state['journal_fp'], "journal changed"
-        npath = os.path.join(%r, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+        npath = _state_path('nursery_' + OWNER_ID + '.json')
         nd = json.load(open(npath))
         assert fp(nd[state['old_id']]) == state['old_fp'], "old changed"
         from form.persist import _path as _ppath
@@ -944,7 +977,7 @@ for attempt in [1, 2]:
         print('RECOVERY%%d_OTHER:' %% attempt + type(e).__name__)
         break
 print('RESTART_DONE')
-""" % (REPO, state_path, REPO)
+""" % (REPO, state_path)
         rc2, out2, err2 = run_script("t13_restart", restart)
         ok_restart = rc2 == 0 and "RECOVERY1_RAISED_EVIDENCE_INTACT" in out2 and "RECOVERY2_RAISED_EVIDENCE_INTACT" in out2
         ok = ok_setup and ok_restart
@@ -972,6 +1005,7 @@ import sys, os, json
 REPO_DIR = %r
 OWNER_ID = %r
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_supersede_intent, _supersede_journal_path
@@ -988,7 +1022,7 @@ persist_rest.save(p)
 write_supersede_intent(OWNER_ID, pr_old.id, pr_new.id)
 
 # Create orphan: add Idea for new to Program file, but new proposal stays pending
-ppath = os.path.join(REPO_DIR, 'form', 'state', 'program_' + OWNER_ID + '.json')
+ppath = _state_path('program_' + OWNER_ID + '.json')
 pd = json.load(open(ppath))
 pd['plane']['units'][pr_new.id] = {'id': pr_new.id, 'label': 'NEW_PROP'}
 json.dump(pd, open(ppath, 'w'))
@@ -1010,6 +1044,7 @@ print('PRECONDITIONS_OK')
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _supersede_journal_path, RollbackRecoveryError
 jpath = _supersede_journal_path(%r)
@@ -1039,6 +1074,7 @@ import sys, os, json
 REPO_DIR = %r
 OWNER_ID = %r
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_supersede_intent, _supersede_journal_path
@@ -1053,12 +1089,12 @@ write_supersede_intent(OWNER_ID, pr_old.id, pr_new.id)
 
 # Set up for heal branch: old active, new pending, no links, no Idea
 # Then corrupt Program units to [] (malformed)
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 nd = json.load(open(npath))
 # Ensure old is active, new is pending, no contradictory links
 # (default state after setup is already correct)
 json.dump(nd, open(npath, 'w'))
-ppath = os.path.join(REPO_DIR, 'form', 'state', 'program_' + OWNER_ID + '.json')
+ppath = _state_path('program_' + OWNER_ID + '.json')
 pd = json.load(open(ppath))
 pd['plane']['units'] = []  # MALFORMED: should be dict
 json.dump(pd, open(ppath, 'w'))
@@ -1075,6 +1111,7 @@ print('SETUP_DONE')
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _supersede_journal_path, RollbackRecoveryError
 jpath = _supersede_journal_path(%r)
@@ -1106,6 +1143,7 @@ OWNER_ID = case["owner"]
 BRANCH = case["branch"]
 MUTATION = case["mutation"]
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_supersede_intent, _supersede_journal_path
@@ -1129,7 +1167,7 @@ persist_rest.save(p)
 write_supersede_intent(OWNER_ID, pr_old.id, pr_new.id)
 old_id, new_id = pr_old.id, pr_new.id
 
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 nd = json.load(open(npath))
 nd[old_id]['lifecycle_state'] = 'superseded'
 # Old keeps its genuine identity: number=1, no explicit root
@@ -1157,7 +1195,7 @@ elif MUTATION == "paired_unrelated":
     nd[new_id]['revision_root_id'] = 'unrelated'
     nd[new_id]['revision_number'] = 2
 json.dump(nd, open(npath, 'w'))
-ppath = os.path.join(REPO_DIR, 'form', 'state', 'program_' + OWNER_ID + '.json')
+ppath = _state_path('program_' + OWNER_ID + '.json')
 pd = json.load(open(ppath))
 pd['plane']['units'][new_id] = {'id': new_id}
 json.dump(pd, open(ppath, 'w'))
@@ -1185,6 +1223,7 @@ EXPECT_OK = case["expect_ok"]
 ENTRYPOINT = case["entrypoint"]
 BASELINE = case["baseline"]
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.open import open_program
 from form.mandell.core_i_recovery import _supersede_journal_path, RollbackRecoveryError
@@ -1198,7 +1237,7 @@ def fail(msg):
     sys.exit(0)
 
 jpath = _supersede_journal_path(OWNER_ID)
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 from form.persist import _path as _ppath
 ppath = _ppath(OWNER_ID)
 
@@ -1304,6 +1343,7 @@ case = json.loads(sys.argv[1])
 REPO_DIR = case["repo"]
 OWNER_ID = case["owner"]
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.mandell.core_i_recovery import _supersede_journal_path
 
 def fp_bytes(path):
@@ -1395,6 +1435,7 @@ import sys, os, json
 REPO_DIR = __REPO__
 OWNER_ID = __OWNER__
 sys.path.insert(0, REPO_DIR)
+from form.state_paths import state_path as _state_path
 from form.open import open_program
 from form import persist_rest
 from form.mandell.core_i_recovery import write_supersede_intent, _supersede_journal_path
@@ -1436,7 +1477,7 @@ assert captured_root == pr_a.id, "writer did not capture actual root"
 assert captured_num == 2, "writer did not capture actual number"
 
 # Set C as revision 3
-npath = os.path.join(REPO_DIR, 'form', 'state', 'nursery_' + OWNER_ID + '.json')
+npath = _state_path('nursery_' + OWNER_ID + '.json')
 nd = _j.load(open(npath))
 nd[pr_b.id]['lifecycle_state'] = 'superseded'
 nd[pr_b.id]['superseded_by_id'] = pr_c.id
@@ -1445,7 +1486,7 @@ nd[pr_c.id]['revision_root_id'] = pr_a.id
 nd[pr_c.id]['revision_number'] = 3
 nd[pr_c.id]['supersedes_id'] = pr_b.id
 _j.dump(nd, open(npath, 'w'))
-ppath = os.path.join(REPO_DIR, 'form', 'state', 'program_' + OWNER_ID + '.json')
+ppath = _state_path('program_' + OWNER_ID + '.json')
 pd = _j.load(open(ppath))
 pd['plane']['units'][pr_c.id] = {'id': pr_c.id}
 _j.dump(pd, open(ppath, 'w'))
@@ -1466,6 +1507,7 @@ print('SETUP_DONE')
     load = """
 import sys, os
 sys.path.insert(0, %r)
+from form.state_paths import state_path as _state_path
 from form import persist_rest
 from form.mandell.core_i_recovery import _supersede_journal_path
 jpath = _supersede_journal_path(%r)

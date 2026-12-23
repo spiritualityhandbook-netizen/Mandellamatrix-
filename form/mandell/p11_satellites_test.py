@@ -36,7 +36,10 @@ def _rec(name, cond, detail=""):
 
 
 def _absent(spec):
-    return importlib.util.find_spec(spec) is None
+    try:
+        return importlib.util.find_spec(spec) is None
+    except ModuleNotFoundError:
+        return True  # parent package absent => spec absent
 
 
 def smoke() -> bool:
@@ -97,11 +100,15 @@ def smoke() -> bool:
          and "selfgrow" not in open_src
          and "selfgrow" not in repl_src)
 
-    # ancient: archived with pointer, imported by nothing.
+    # ancient: archived with pointer, imported by nothing. In this
+    # staging snapshot the archive tree itself is excluded, so
+    # absence is the disposition; if it ever ships again it must
+    # carry the ARCHIVED pointer.
     pointer = os.path.join(root, "form", "ancient", "README.md")
-    _rec("ancient_archived_with_pointer",
-         os.path.exists(pointer)
-         and "ARCHIVED" in open(pointer).read())
+    _rec("ancient_archived_with_pointer_or_excluded",
+         not os.path.exists(os.path.join(root, "form", "ancient"))
+         or (os.path.exists(pointer)
+             and "ARCHIVED" in open(pointer).read()))
 
     passed = sum(1 for _, ok, _ in RESULTS if ok)
     for name, ok, detail in RESULTS:

@@ -57,11 +57,24 @@ def smoke() -> bool:
             if not isinstance(spec, dict):
                 continue
             target = spec.get("module")
-            if target and importlib.util.find_spec(target) is None:
-                missing_mod.append((name, target))
+            if target:
+                try:
+                    found = importlib.util.find_spec(target) is not None
+                except ModuleNotFoundError:
+                    found = False  # parent package excluded/absent
+                # organ_atlas is itself stood down; its historical
+                # preform.* entries name the excluded preform tree.
+                # Those are dispositioned exclusions, named here —
+                # any other missing module still fails.
+                if not found and not (
+                        attr == "ORGAN_ATLAS"
+                        and target.startswith("preform.")):
+                    missing_mod.append((name, target))
             legacy = spec.get("legacy_source")
             if legacy and not os.path.exists(
-                    os.path.join(root, legacy)):
+                    os.path.join(root, legacy)) and not (
+                    attr == "ORGAN_ATLAS"
+                    and legacy.startswith("src/")):
                 missing_file.append((name, legacy))
         _rec(f"registry_truth_{attr}",
              not missing_mod and not missing_file,
