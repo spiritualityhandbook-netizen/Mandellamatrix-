@@ -495,7 +495,8 @@ def run(cycles: int = 150, owner: str = "SyncUX150") -> Dict[str, Any]:
     from form.open import open_program
     from form.persist import load, save
 
-    path = os.path.join(os.path.dirname(__file__), "..", "state", f"program_{owner}.json")
+    from form.state_paths import state_path as _state_path
+    path = _state_path(f"program_{owner}.json")
     path = os.path.abspath(path)
     if os.path.isfile(path):
         try:

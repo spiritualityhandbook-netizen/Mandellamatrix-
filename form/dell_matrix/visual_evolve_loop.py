@@ -375,7 +375,7 @@ def _enh_pillar_meters() -> str:
 /* enhance:pillar-meters */
 .pbar{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10px;color:var(--muted)}
 .pbar .n{width:62px;text-transform:capitalize}
-.pbar .t{flex:1;height:6px;background:#0a1018;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.pbar .t{flex:1;height:6px;background:var(--surface);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
 .pbar .f{height:100%;background:linear-gradient(90deg,var(--accent),var(--ok));border-radius:4px}
 """
         if "/* enhance:pillar-meters */" not in html:
@@ -411,7 +411,7 @@ def _enh_path_trail() -> str:
     if 'id="walk-trail"' not in html:
         html = html.replace(
             '<div class="hud-help" id="hud-help">',
-            '<div class="walk-trail" id="walk-trail" style="position:absolute;left:12px;top:12px;z-index:8;font:10px var(--mono);color:#7ddea8;background:#070c14aa;border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:200px"></div>\n        <div class="hud-help" id="hud-help">',
+            '<div class="walk-trail" id="walk-trail" style="position:absolute;left:12px;top:12px;z-index:8;font:10px var(--mono);color:var(--code);background:color-mix(in srgb, var(--code-bg) 67%, transparent);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:200px"></div>\n        <div class="hud-help" id="hud-help">',
             1,
         )
         _write_html(html)
@@ -429,7 +429,7 @@ def _enh_path_trail() -> str:
     if(t&&typeof t==='object') return `(${t.x??t[0]??'?'},${t.y??t[1]??'?'})`;
     return String(t);
   });
-  el.innerHTML = `<b style="color:#eef2f7">path</b> @ (${c.join(',')}) face ${esc(fp.yaw||'N')}<br>${lines.length?lines.join(' → '):'start walking'}`;
+  el.innerHTML = `<b style="color:var(--text)">path</b> @ (${c.join(',')}) face ${esc(fp.yaw||'N')}<br>${lines.length?lines.join(' → '):'start walking'}`;
 }
 function highlightForms(form){""",
             1,
@@ -446,7 +446,7 @@ def _enh_offline_banner() -> str:
     html = _read_html()
     css = """
 /* enhance:offline-banner */
-.offline-banner{display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:60;background:#3b1515ee;border:1px solid var(--danger);color:#fecaca;padding:8px 14px;border-radius:999px;font-size:12px}
+.offline-banner{display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:60;background:color-mix(in srgb, var(--danger) 22%, var(--bg));border:1px solid var(--danger);color:var(--danger);padding:8px 14px;border-radius:999px;font-size:12px}
 .offline-banner.show{display:block}
 """
     if "/* enhance:offline-banner */" not in html:
@@ -513,8 +513,8 @@ def _enh_wall_distance() -> str:
         if old in html:
             html = html.replace(old, new, 1)
             html = html.replace(
-                "click → (${esc(coord)})<br><span style=\"color:#7ddea8\">${esc(mandel)}</span>",
-                "click → (${esc(coord)})${shell!==''?` · shell ${shell}`:''}<br><span style=\"color:#7ddea8\">${esc(mandel)}</span>",
+                "click → (${esc(coord)})<br><span style=\"color:var(--code)\">${esc(mandel)}</span>",
+                "click → (${esc(coord)})${shell!==''?` · shell ${shell}`:''}<br><span style=\"color:var(--code)\">${esc(mandel)}</span>",
                 1,
             )
             _write_html(html)
@@ -746,7 +746,7 @@ def _enh_lattice_skin_legend() -> str:
   const counts={};
   (s.nodes||[]).forEach(n=>{ const k=n.skin||'?'; counts[k]=(counts[k]||0)+1; });
   el.innerHTML = Object.keys(counts).sort().map(k=>
-    `<span class="pill" style="border-color:${SKIN[k]||'#5b9dff'};margin:2px">${esc(k)} ${counts[k]}</span>`
+    `<span class="pill" style="border-color:${SKIN[k]||'var(--accent)'};margin:2px">${esc(k)} ${counts[k]}</span>`
   ).join(' ') + ' /* enhance:lat-legend */';
 }
 function fillLattice(s){
@@ -1116,8 +1116,8 @@ def _enh_css_active_nav() -> str:
     ok = _patch_file_once(
         path,
         "/* enhance:nav-active-glow */",
-        ".topbar nav a.nav.on{color:var(--text);border-color:var(--accent);background:#1a2f4d}",
-        "\n/* enhance:nav-active-glow */\n.topbar nav a.nav.on{box-shadow:0 0 0 1px #5b9dff44 inset}\n",
+        ".topbar nav a.nav.on{color:var(--text);border-color:var(--accent);background:var(--surface-active)}",
+        "\n/* enhance:nav-active-glow */\n.topbar nav a.nav.on{box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 27%, transparent) inset}\n",
     )
     return "nav-glow" if ok else "nav-glow (skip)"
 
@@ -1130,7 +1130,7 @@ def _enh_walk_menu_visible() -> str:
     if '<div class="top-actions">' in html and 'href="/"' not in html:
         _write_html(html.replace(
             '<div class="top-actions">',
-            '<div class="top-actions">\n      <a href="/" target="_top" style="color:#7dd3fc;font-size:12px;text-decoration:none;border:1px solid #243044;border-radius:10px;padding:8px 10px">Menu</a>',
+            '<div class="top-actions">\n      <a href="/" target="_top" style="color:var(--accent2);font-size:12px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px">Menu</a>',
             1,
         ))
         return "walk-menu"
@@ -1199,7 +1199,8 @@ ENHANCEMENTS: List[Tuple[str, Callable]] = [
 
 
 def run(cycles: int = 150, owner: str = "Operator") -> Dict[str, Any]:
-    path = os.path.join(os.path.dirname(__file__), "..", "state", f"program_{owner}.json")
+    from form.state_paths import state_path as _state_path
+    path = _state_path(f"program_{owner}.json")
     path = os.path.abspath(path)
     if os.path.isfile(path):
         p = load(owner, path)

@@ -49,8 +49,15 @@ def _rec(name, cond, detail=""):
     RESULTS.append((name, bool(cond), str(detail)[:220]))
 
 
+def _state_dir():
+    # State location authority is form.persist (it may live outside
+    # the package now); never hardcode form/state here.
+    from form.persist import _STATE_DIR
+    return _STATE_DIR
+
+
 def _cleanup(owner):
-    base = os.path.join(os.path.dirname(__file__), "..", "state")
+    base = _state_dir()
     for pat in (f"program_{owner}.json", f"nursery_{owner}.json",
                 f"checkpoint_{owner}_*", f"confirm_{owner}.journal.json",
                 f"checkpoint_{owner}.journal.json",
@@ -66,8 +73,7 @@ def _cleanup(owner):
 
 
 def _state(owner):
-    path = os.path.join(os.path.dirname(__file__), "..", "state",
-                        f"program_{owner}.json")
+    path = os.path.join(_state_dir(), f"program_{owner}.json")
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -179,7 +185,7 @@ def _check_load_side_and_malformed():
             r["started"] = f"2026-10-28T02:{i:02d}:00Z"
             sessions[r["session_id"]] = r
         st["dock_sessions"].pop("dropped_total", None)
-        path = os.path.join(os.path.dirname(__file__), "..", "state",
+        path = os.path.join(_state_dir(),
                             f"program_{owner}.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(st, f)
@@ -216,7 +222,7 @@ def _check_load_side_and_malformed():
 
 
 def _check_ledger():
-    tmp = os.path.join(os.path.dirname(__file__), "..", "state",
+    tmp = os.path.join(_state_dir(),
                        "_pp2b_ledger.json")
     orig = auto_growth.LEDGER_PATH
     auto_growth.LEDGER_PATH = tmp

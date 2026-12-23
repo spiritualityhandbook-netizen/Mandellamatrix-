@@ -25,15 +25,16 @@ except ImportError:
     from form.open import open_program
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-_OUT = os.path.join(os.path.dirname(__file__), "..", "state", "visual")
-os.makedirs(_OUT, exist_ok=True)
+from form.state_paths import state_path as _state_path
+
+_OUT = _state_path("visual")
 EASY_UI = os.path.join(_ROOT, "Mandellamatrix_UI.html")
 LEVEL = 8
 
 _SKIN_COLOR = {
-    "cube": "#5b8def", "sphere": "#7c5cbf", "seed": "#3cb371",
-    "flower": "#e6a817", "building": "#c47c48", "words": "#888888", "circle": "#2aa7a0",
-    "core": "#d97706",
+    "cube": "#8fbcff", "sphere": "#a78bfa", "seed": "#34d399",
+    "flower": "#fbbf24", "building": "#d4a574", "words": "#94a3b8", "circle": "#2dd4bf",
+    "core": "#fb923c",
 }
 _FORM_SKIN = {
     "cube": "cube", "sphere": "sphere", "core": "seed",
@@ -82,7 +83,7 @@ def _agent_mark(
     )
     if sub:
         parts.append(
-            f'<text x="{x:.1f}" y="{y+r+12:.1f}" text-anchor="middle" fill="#9aa3b2" '
+            f'<text x="{x:.1f}" y="{y+r+12:.1f}" text-anchor="middle" fill="#a9b6c9" '
             f'font-family="system-ui,sans-serif" font-size="9">{html.escape(sub)}</text>'
         )
     if holding:
@@ -127,11 +128,11 @@ def plane_to_svg(
     cx, cy = width / 2, height / 2
     scale = 70.0
     form_bg = {
-        "flower": ("#12100a", "#e6a817"),
+        "flower": ("#12100a", "#fbbf24"),
         "sphere": ("#0c0a14", "#7c5cbf"),
         "core": ("#14100a", "#d97706"),
         "circle": ("#0a1412", "#2aa7a0"),
-    }.get(form, ("#0a1018", "#5b8def"))
+    }.get(form, ("#0a1018", "#8fbcff"))
     parts: List[str] = [
         f'<svg id="matrix-svg" xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
         "<defs>",
@@ -160,16 +161,16 @@ def plane_to_svg(
         f'<line x1="{cx}" y1="0" x2="{cx}" y2="{height}" stroke="{form_bg[1]}" stroke-width="1" opacity="0.2"/>'
     )
     parts.append(
-        f'<text x="16" y="26" fill="#9aa3b2" font-family="system-ui,sans-serif" font-size="13">{html.escape(title)}</text>'
+        f'<text x="16" y="26" fill="#a9b6c9" font-family="system-ui,sans-serif" font-size="13">{html.escape(title)}</text>'
     )
     parts.append(
-        f'<text x="16" y="44" fill="#5c6575" font-family="system-ui,sans-serif" font-size="11">'
+        f'<text x="16" y="44" fill="#a9b6c9" font-family="system-ui,sans-serif" font-size="11">'
         f'form={html.escape(form)} · Floor: {" · ".join(FLOOR)} · snapshot</text>'
     )
     # skin legend
     lx = 16
     ly = height - 16
-    parts.append(f'<g font-family="system-ui,sans-serif" font-size="9" fill="#8b97ab">')
+    parts.append(f'<g font-family="system-ui,sans-serif" font-size="9" fill="#a9b6c9">')
     for i, (sk, col) in enumerate(_SKIN_COLOR.items()):
         x = lx + (i % 8) * 88
         y = ly - (0 if i < 8 else 14)
@@ -193,9 +194,9 @@ def plane_to_svg(
             fx, fy = _map_pos(float(pt["x"]), float(pt["y"]), scale=scale, cx=cx, cy=cy)
             parts.append(
                 f'<circle cx="{fx:.1f}" cy="{fy:.1f}" r="{fr:.1f}" fill="none" '
-                f'stroke="#e6a817" opacity="0.28" stroke-width="1.2"/>'
+                f'stroke="#fbbf24" opacity="0.28" stroke-width="1.2"/>'
             )
-            parts.append(f'<circle cx="{fx:.1f}" cy="{fy:.1f}" r="3" fill="#e6a817" opacity="0.45"/>')
+            parts.append(f'<circle cx="{fx:.1f}" cy="{fy:.1f}" r="3" fill="#fbbf24" opacity="0.45"/>')
 
     if vision and vision.get("cone"):
         _cone_svg(parts, vision["cone"], scale, cx, cy, "#38bdf8")
@@ -225,14 +226,14 @@ def plane_to_svg(
     for n in view.nodes:
         x, y = pos[n.id]
         skin = _resolve_skin(n.skin, form)
-        color = _SKIN_COLOR.get(skin, "#5b8def")
+        color = _SKIN_COLOR.get(skin, "#8fbcff")
         sc = float(scores.get(n.id, 0.0) or 0.0)
         # size-by-score: louder ideas read larger
         r = max(12.0, min(28.0, 16.0 + sc * 3.5))
         is_in = str(n.id) in in_view
         is_pref = is_in and bool(prefer) and skin in prefer
         if is_pref:
-            glow = ' stroke="#e6a817" stroke-width="2.5" stroke-dasharray="3 2" filter="url(#softGlow)"'
+            glow = ' stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="3 2" filter="url(#softGlow)"'
         elif is_in:
             glow = ' stroke="#fff" stroke-width="2.5" filter="url(#softGlow)"'
         else:
@@ -309,21 +310,21 @@ def plane_to_svg(
             gx = cx + (i - 3.5) * 40
             gy = height - 48
             parts.append(
-                f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="10" fill="none" stroke="#3cb371" '
+                f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="10" fill="none" stroke="#34d399" '
                 f'stroke-dasharray="3 3" opacity="0.55"/>'
             )
             parts.append(
-                f'<text x="{gx:.1f}" y="{gy+22:.1f}" text-anchor="middle" fill="#5c6575" '
+                f'<text x="{gx:.1f}" y="{gy+22:.1f}" text-anchor="middle" fill="#a9b6c9" '
                 f'font-size="9" font-family="system-ui,sans-serif">{html.escape((prop.get("label") or "?")[:8])}</text>'
             )
 
     if not view.nodes and not (nursery or []):
         parts.append(
-            f'<text x="{cx}" y="{cy - 10}" text-anchor="middle" fill="#9aa3b2" '
+            f'<text x="{cx}" y="{cy - 10}" text-anchor="middle" fill="#a9b6c9" '
             f'font-family="system-ui,sans-serif" font-size="15">No ideas yet</text>'
         )
         parts.append(
-            f'<text x="{cx}" y="{cy + 14}" text-anchor="middle" fill="#5c6575" '
+            f'<text x="{cx}" y="{cy + 14}" text-anchor="middle" fill="#a9b6c9" '
             f'font-family="system-ui,sans-serif" font-size="13">Try: create an idea called test · or type live</text>'
         )
 
@@ -410,27 +411,30 @@ def plane_to_html(
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>{html.escape(title)}</title>
 <style>
-  :root {{ color-scheme: dark; --bg:#0a0b0e; --card:#151820; --line:#2a2f3a; --text:#e8eaed; --muted:#9aa3b2; --accent:#5b8def; --ok:#3cb371; --ai:#e879f9; --user:#38bdf8; }}
+  :root {{ color-scheme: dark; --bg:#05070b; --card:#0a1018; --panel:#0d121a; --line:#2e4059; --text:#eef2f7; --muted:#a9b6c9; --accent:#8fbcff; --accent2:#38bdf8; --ok:#34d399; --warn:#fbbf24; --danger:#fca5a5; --code:#7ddea8; --primary:#3568c9; --primary2:#2b57ad; --on-primary:#ffffff; --ai:#e879f9; --user:#38bdf8; --radius:14px; }}
   * {{ box-sizing: border-box; }}
-  body {{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; line-height:1.45; }}
+  body {{ margin:0; background:var(--bg); color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.45; }}
+  ::placeholder {{ color:var(--muted); opacity:1; }}
+  a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible {{ outline:2px solid var(--accent); outline-offset:2px; }}
   header {{ padding:16px 18px; border-bottom:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }}
   header h1 {{ margin:0; font-size:18px; font-weight:600; }}
   header .meta {{ color:var(--muted); font-size:12px; }}
-  .layout {{ display:grid; grid-template-columns: 280px 1fr 280px; gap:16px; padding:16px; max-width:1400px; margin:0 auto; }}
-  @media (max-width: 1000px) {{ .layout {{ grid-template-columns: 1fr; padding:12px; gap:12px; }} }}
+  .layout {{ display:grid; grid-template-columns: 280px minmax(0,1fr) 280px; gap:16px; padding:16px; max-width:1400px; margin:0 auto; }}
+  @media (max-width: 1100px) {{ .layout {{ grid-template-columns: 240px minmax(0,1fr); padding:12px; gap:12px; }} .layout > section:last-child {{ grid-column:1 / -1; }} }}
+  @media (max-width: 700px) {{ .layout {{ grid-template-columns: minmax(0,1fr); }} }}
   .card {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }}
   .card h2 {{ margin:0 0 12px; font-size:13px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }}
   .group {{ margin-bottom:16px; }}
   .group-title {{ font-size:12px; color:var(--muted); margin-bottom:8px; }}
   .btn-row {{ display:flex; flex-wrap:wrap; gap:8px; }}
-  button.action {{ background:#1c2230; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; cursor:pointer; min-height:40px; }}
-  button.action:hover {{ border-color:var(--accent); background:#222a3a; }}
+  button.action {{ background:#162032; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; cursor:pointer; min-height:40px; }}
+  button.action:hover {{ border-color:var(--accent); background:#1c2a42; }}
   button.live {{ background:#1a3a2a; border-color:var(--ok); }}
-  #cmd-box {{ margin-top:14px; padding:14px; background:#0f1115; border-radius:10px; border:1px dashed var(--line); min-height:72px; }}
+  #cmd-box {{ margin-top:14px; padding:14px; background:#070b12; border-radius:10px; border:1px dashed var(--line); min-height:72px; }}
   #cmd-box .label {{ font-size:11px; color:var(--muted); margin-bottom:6px; }}
-  #cmd-text {{ font-size:15px; font-family:ui-monospace,monospace; color:#7dd3a0; word-break:break-word; }}
+  #cmd-text {{ font-size:15px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--code); word-break:break-word; }}
   #cmd-hint {{ font-size:12px; color:var(--muted); margin-top:8px; }}
-  .copy-btn {{ margin-top:10px; background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; min-height:36px; }}
+  .copy-btn {{ margin-top:10px; background:linear-gradient(180deg,var(--primary),var(--primary2)); color:var(--on-primary); border:none; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; min-height:36px; }}
   .node-shape:hover {{ filter:brightness(1.15); stroke:#fff; stroke-width:2; }}
   .node.active .node-shape {{ stroke:#fff; stroke-width:2.5; }}
   #detail .k {{ color:var(--muted); font-size:11px; margin-top:8px; }}
@@ -440,11 +444,12 @@ def plane_to_html(
   .proposal .aff {{ color:var(--accent); font-size:11px; font-weight:600; }}
   .avatar-line {{ font-size:14px; margin-bottom:6px; }}
   .empty {{ color:var(--muted); font-size:13px; }}
-  .credit {{ font-size:11px; color:#5c6575; margin-top:12px; line-height:1.5; }}
+  .credit {{ font-size:11px; color:var(--muted); margin-top:12px; line-height:1.5; }}
   .page-card {{ border:1px solid var(--accent); border-radius:10px; padding:10px; margin-top:10px; font-size:12px; }}
   .seen {{ font-size:12px; border:1px solid var(--line); border-radius:8px; padding:6px; margin-bottom:4px; }}
   .filter-input {{ width:100%; box-sizing:border-box; padding:8px 10px; margin:6px 0 2px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font-size:13px; }}
   .filter-status {{ font-size:11px; color:var(--muted); margin-bottom:6px; }}
+  @media (prefers-reduced-motion: reduce) {{ *,*::before,*::after {{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }} }}
 </style>
 </head>
 <body>
@@ -461,7 +466,7 @@ def plane_to_html(
     <div id="btn-root"></div>
     <div id="cmd-box">
       <div class="label">Copy, then paste into the program window (you&gt;)</div>
-      <div id="cmd-text">(tap a button)</div>
+      <div id="cmd-text" aria-live="polite" aria-label="Command to copy">(tap a button)</div>
       <div id="cmd-hint"></div>
       <button class="copy-btn" id="copy-btn" type="button">Copy command</button>
     </div>
@@ -473,7 +478,7 @@ def plane_to_html(
   <section class="card" style="overflow:auto">
     <h2>Matrix snapshot</h2>
     <input class="filter-input" id="node-filter" type="search" placeholder="Filter nodes by label, word, skin, or id…" aria-label="Filter nodes">
-    <div class="filter-status" id="filter-status"></div>
+    <div class="filter-status" id="filter-status" aria-live="polite"></div>
     {svg}
     <div id="detail" style="margin-top:14px">
       <h2 style="margin-top:0">Selected idea (inspect)</h2>
@@ -675,6 +680,7 @@ def write_visual(
         page=page, vision=vision, flower_pts=flower_pts,
         shell_rings=shell_rings, show_ghosts=show_ghosts,
     )
+    os.makedirs(_OUT, exist_ok=True)
     with open(svg_path, "w", encoding="utf-8") as f:
         f.write(svg)
     with open(html_path, "w", encoding="utf-8") as f:

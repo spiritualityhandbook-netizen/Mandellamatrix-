@@ -391,7 +391,8 @@ _IMPORT_JOURNAL_VERSION = 1
 
 def _import_journal_path(owner: str) -> str:
     from form.persist import _safe_owner
-    state = os.path.join(os.path.dirname(__file__), "..", "state")
+    from form.state_paths import state_dir as _resolved_state_dir
+    state = _resolved_state_dir()
     return os.path.join(
         state, f"exchange_import_{_safe_owner(owner)}.journal.json")
 

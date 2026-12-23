@@ -69,8 +69,9 @@ import os
 from itertools import count as _count
 from typing import Any, Dict, List, Optional
 
-_STATE_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "state")
+from form.state_paths import state_dir as _resolved_state_dir
+
+_STATE_DIR = _resolved_state_dir()
 _RUN_COUNTER = _count(1)
 
 # C13.Inventory — durable/external-effect atoms, refused before

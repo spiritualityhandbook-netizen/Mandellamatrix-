@@ -82,8 +82,9 @@ from typing import Any, Callable, Dict, List, Optional
 STANDARD_IDEAS = 12
 STAGE_ORDER: List[str] = ["place", "pulse", "growth", "save", "load"]
 
-_STATE_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "state")
+from form.state_paths import state_dir as _resolved_state_dir
+
+_STATE_DIR = _resolved_state_dir()
 _RUN_COUNTER = _count(1)
 
 # Clock seam: production timing is time.perf_counter (monotonic).

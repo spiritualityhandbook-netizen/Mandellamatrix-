@@ -390,8 +390,8 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     ))
     reg("walk:css-shadow", lambda: _patch(
         PAGE_FILES["walk"], "w-css",
-        ".walk-frame{position:fixed;inset:52px 0 0 0;border:0;width:100%;height:calc(100% - 52px);background:#05070b}",
-        "\n.walk-frame{box-shadow:inset 0 1px 0 #243044}",
+        ".walk-frame{position:fixed;inset:52px 0 0 0;border:0;width:100%;height:calc(100% - 52px);background:var(--bg)}",
+        "\n.walk-frame{box-shadow:inset 0 1px 0 var(--line)}",
     ))
     reg("walk:link-menu", lambda: _patch(
         PAGE_FILES["walk"], "w-menu",
@@ -981,8 +981,8 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     ))
     reg("css:card-hover", lambda: _patch(
         _CSS, "css-ch",
-        ".card{background:#0a1018;border:1px solid var(--line);border-radius:12px;padding:12px}",
-        "\n.card{transition:border-color .15s, box-shadow .15s}\n.card:hover{border-color:#2a3f5c}",
+        ".card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}",
+        "\n.card{transition:border-color .15s, box-shadow .15s}\n.card:hover{border-color:var(--line)}",
     ))
     reg("css:toolbar-gap", lambda: _patch(
         _CSS, "css-tb",
@@ -992,22 +992,22 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     reg("css:empty-pulse", lambda: _patch(
         _CSS, "css-emp",
         ".empty{padding:24px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:12px}",
-        "\n.empty{background:#0a101866}",
+        "\n.empty{background:color-mix(in srgb, var(--surface) 40%, transparent)}",
     ))
     reg("css:mono-sel", lambda: _patch(
         _CSS, "css-ms",
         "pre, .mono-out{",
-        "pre::selection,.mono-out::selection{background:#5b9dff55}\npre, .mono-out{",
+        "pre::selection,.mono-out::selection{background:color-mix(in srgb, var(--accent) 33%, transparent)}\npre, .mono-out{",
     ))
     reg("css:list-on", lambda: _patch(
         _CSS, "css-lo",
         ".list-item:hover,.list-item.on{border-color:var(--accent);background:#122038}",
-        "\n.list-item.on{box-shadow:0 0 0 1px #5b9dff44 inset}",
+        "\n.list-item.on{box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 27%, transparent) inset}",
     ))
     reg("css:pill-live-glow", lambda: _patch(
         _CSS, "css-pl",
         ".pill.live{color:var(--ok)}",
-        "\n.pill.live{box-shadow:0 0 8px #34d39944}",
+        "\n.pill.live{box-shadow:0 0 8px color-mix(in srgb, var(--ok) 27%, transparent)}",
     ))
     reg("css:menu-ico", lambda: _patch(
         _CSS, "css-ico",
@@ -1016,8 +1016,8 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     ))
     reg("css:btn-primary-shadow", lambda: _patch(
         _CSS, "css-bps",
-        "button.primary{background:linear-gradient(180deg,#4f8fff,#3b6fd9);border-color:#6aa4ff;color:#fff}",
-        "\nbutton.primary{box-shadow:0 2px 12px #3b6fd966}",
+        "button.primary{background:linear-gradient(180deg,var(--primary),var(--primary2));border-color:var(--accent);color:var(--on-primary)}",
+        "\nbutton.primary{box-shadow:0 2px 12px color-mix(in srgb, var(--primary2) 40%, transparent)}",
     ))
     reg("css:foot-sticky", lambda: _patch(
         _CSS, "css-fs",
@@ -1037,12 +1037,12 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     reg("css:h3", lambda: _patch(
         _CSS, "css-h3",
         ".card h3{margin:0 0 6px;font-size:13px}",
-        "\n.card h3{color:#c5d0e0;font-weight:650;letter-spacing:.02em}",
+        "\n.card h3{color:var(--heading);font-weight:650;letter-spacing:.02em}",
     ))
     reg("css:scroll", lambda: _patch(
         _CSS, "css-sc",
         "max-height:55vh;overflow:auto;margin:0",
-        "max-height:55vh;overflow:auto;margin:0;scrollbar-color:#243044 #0a1018",
+        "max-height:55vh;overflow:auto;margin:0;scrollbar-color:var(--line) var(--surface)",
     ))
     reg("css:marker", lambda: _patch(
         _CSS, "css-mark",
@@ -1167,7 +1167,7 @@ def _mk() -> List[Tuple[str, Callable[[], str]]]:
     ))
     reg("css:btn-min", lambda: _patch(
         _CSS, "css-bm",
-        "button{cursor:pointer;border:1px solid var(--line);background:#162032;color:var(--text);border-radius:10px;padding:8px 12px;min-height:36px}",
+        "button{cursor:pointer;border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:10px;padding:8px 12px;min-height:36px}",
         "\nbutton{transition:border-color .12s, background .12s, transform .08s}",
     ))
     reg("css:field-focus", lambda: _patch(

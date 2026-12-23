@@ -25,8 +25,9 @@ import re
 import uuid
 from form.utc_time import utc_now_str
 
-_STATE_DIR = os.path.join(os.path.dirname(__file__), "..", "state")
-os.makedirs(_STATE_DIR, exist_ok=True)
+from form.state_paths import state_dir as _resolved_state_dir
+
+_STATE_DIR = _resolved_state_dir()  # outside package; form/state_paths.py
 # Legacy ownerless file (pre per-owner nursery). Stranded: no Program reads, writes, or migrates it.
 NURSERY_PATH = os.path.join(_STATE_DIR, "nursery.json")
 
