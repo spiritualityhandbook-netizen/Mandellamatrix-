@@ -1807,6 +1807,9 @@ def start_live(program, port: int = _DEFAULT_PORT, background: bool = True) -> D
                 "fallback": "you> visual   # offline snapshot, no server",
             }
 
+    # Report the actual bound port (port=0 asks the OS to pick one).
+    port = server.server_address[1]
+
     def _serve():
         try:
             server.serve_forever()

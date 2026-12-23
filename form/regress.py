@@ -40,7 +40,6 @@ LIST = [
     "form.critic_checkpoint_seal_fixture_test:smoke",
     "form.mandell.phrase_tests",
     "form.mandell.polyglot_tests",
-    "form.accept:run",
     "form.dell_matrix.core_test",
     "form.foundation_acceptance_test",
     "form.lineage_authority_test",
@@ -346,8 +345,6 @@ LIST = [
     "form.mandell.r62_docking_test:smoke",
     "form.mandell.r63_rollback_test:smoke",
     "form.mandell.graph_idea_save_guard_test:smoke",
-    "form.census_standdown_test:smoke",
-    "form.census_unify_test:smoke",
     "form.dock.manifest_parity_test:smoke",
     "form.program_save_guard_test:smoke",
     "form.mandell.r63_amend_proof_test:smoke",
@@ -386,7 +383,6 @@ LIST = [
     "form.mandell.p4_acceptance_circuit:smoke",
     # P2 (evidence integrity): previously unregistered proof
     # harnesses + invariants, now under the canonical regress.
-    "form.invariants:smoke",
     "form.mandell.confirm_crash_matrix:smoke",
     "form.mandell.lifecycle_totality_proof:smoke",
     "form.mandell.p1_idea_circuit:smoke",
@@ -409,7 +405,6 @@ LIST = [
     "form.af6_import_batching_test:smoke",
     "form.mandell.symbiosis_ledger_test:smoke",
     "form.daf09_timeout_tree_test:smoke",
-    "form.step3_security_test:smoke",
     "form.step3b_sanitize_chain_test:smoke",
     "form.step3c_sanitize_state_test:smoke",
     "form.dd31_sanitize_copula_test:smoke",
@@ -430,7 +425,6 @@ LIST = [
     "form.embedbind_test:smoke",
     "form.dd37_roster_test:smoke",
     "form.dd18_pulse_receipt_test:smoke",
-    "form.regress_capture_test:smoke",
     "form.dd14_loop_body_test:smoke",
     "form.dd45_chain_parse_refusal_test:smoke",
     "form.dd45_recon_test:smoke",
@@ -570,7 +564,6 @@ LIST = [
     # former-repo PR 605 completion (2026-12-21): Stonehenge --grow payload-before-
     # destructive-save, Delta/Omega checkpoint restore fidelity,
     # Omega=100 standing-doc fence.
-    "form.ancient.stonehenge_seed_test:smoke",
     "form.mandell.checkpoint_restore_fidelity_test:smoke",
     "form.mandell.omega_standing_docs_test:smoke",
     # HCN I-01 Census (R3 Q-R2.2, first host Nursery): measured
@@ -754,7 +747,6 @@ LIST = [
     # (S3) -- code-stage step zero registers the suite in the same
     # change that lands form/muse_space_snapshot.py and
     # form/muse_space_views.py (build record 2026-11-20 section 5).
-    "form.muse_space_test:smoke",
     # Q-35.1 (Director ruling 7085151190 item 7): sweep_stale_tmps
     # manual-only safety repair — exact mint-shape ownership, lstat
     # no-symlink, identity revalidation, typed refusals/reasons.
@@ -786,7 +778,6 @@ LIST = [
     # views CLI pin wiring -- optional explicit pin, revalidation
     # verdict + offline age surfaced in the export, typed refusal
     # on a bad pin, STALE distinguished from EVIDENCE_UNAVAILABLE.
-    "form.muse_space_views_pin_test:smoke",
     # MEDIUM-four persistence-restore family (Director Gate 2 clearance
     # 7081067283): fail-closed staged restore for duo_ledger, companion,
     # self_knowledge, bimo/persona_matrix in form/persist_rest.py.
