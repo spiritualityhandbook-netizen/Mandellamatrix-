@@ -1,0 +1,65 @@
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.tmp
+*.swp
+.DS_Store
+node_modules/
+
+# Runtime state / snapshots (generated) — keep local only
+form/state/
+form/state/*
+form/state/visual/
+
+# Visual artifacts
+
+# Editor / OS
+.vscode/
+.idea/
+# Credentials and local environment (Phase 0/1)
+.env
+.env.*
+.envrc
+!.env.example
+!.envrc.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+!id_rsa*.pub
+!id_ed25519*.pub
+!id_ecdsa*.pub
+!id_dsa*.pub
+credentials*
+*secret*
+*secrets*
+*.token
+!credentials*.example
+!credentials*.md
+!*secret*.example
+!*secret*.md
+!.gitleaks.toml
+
+# Local runtime state / personal data (Phase 0/1)
+# form/state/ is already ignored above in the existing file; these
+# cover state kept elsewhere. Check no tracked fixture/test database
+# matches *.db / *.sqlite* before committing this block.
+.state/
+**/.state/
+.mandellamatrix/
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated visual snapshot
+Mandellamatrix_UI.html

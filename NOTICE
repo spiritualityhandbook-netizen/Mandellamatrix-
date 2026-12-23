@@ -1,0 +1,107 @@
+Mandellamatrix
+Copyright (c) 2026 spiritualityhandbook-netizen
+
+This NOTICE clarifies how the licenses in this repository apply.
+It does not replace LICENSE or CREDITS.md; if anything here conflicts
+with the license texts themselves, the license texts govern.
+(This file is a project notice, not legal advice.)
+
+=====================================================================
+1. Mandellamatrix code and original material — MIT License
+=====================================================================
+
+Except for the third-party data carved out in section 2 below, the
+Mandellamatrix software and its original documentation are licensed under
+the MIT License. See the LICENSE file at the repository root for the
+full text. In short: you may use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies, provided the copyright
+notice and permission notice are included in all copies or
+substantial portions of the Software. The Software is provided
+"AS IS", without warranty of any kind.
+
+This MIT grant covers, among other things, the importer code
+form/lm1_import.py itself. It does NOT relicense the third-party
+data that the importer produces or that ships in the data files
+listed in section 2.
+
+=====================================================================
+2. Carve-out: Wikipedia-derived roots-table data — CC BY-SA 4.0
+=====================================================================
+
+The following data files contain material derived from the English
+Wikipedia article "List of Greek and Latin roots in English"
+(https://en.wikipedia.org/wiki/List_of_Greek_and_Latin_roots_in_English),
+created by that article's Wikipedia contributor community:
+
+  - form/mandell/lm_table_v1.json
+  - form/mandell/lm_table_v2.json
+    (in particular its "external_wikipedia" stratum)
+  - form/mandell/lm_table_v1.collisions.json
+  - form/mandell/lm_table_v2.collisions.json
+    (to the extent these collision records reproduce or are derived
+    from the Wikipedia-sourced rows)
+
+That material is licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+It is NOT covered by the MIT License above, and nothing in this
+repository should be read as offering it under MIT terms.
+
+Attribution (as recorded in CREDITS.md):
+  - Source work: "List of Greek and Latin roots in English",
+    English Wikipedia, hub page revision 1378877227, with the 24
+    letter pages pinned per revision in the import record
+    (director-reports/LM1_IMPORT_ATTRIBUTION_2026-11-11.md).
+  - Creator: the Wikipedia contributor community of that list.
+  - Changes made by Mandellamatrix: format normalization only
+    (markup/reference stripping, link flattening, whitespace
+    normalization), recorded per row in the table's "changed_fields";
+    the etymology and examples columns were not copied, and no
+    adapted rows were created at import time.
+
+What CC BY-SA 4.0 requires of anyone redistributing this data
+(summary only — read the license):
+  - Attribution: give appropriate credit to the Wikipedia
+    contributor community, link to the CC BY-SA 4.0 license, and
+    indicate if you made changes. Do not suggest Wikipedia or its
+    contributors endorse your use.
+  - ShareAlike: if you remix, transform, or build upon this material
+    and distribute the result, you must distribute your contributions
+    under CC BY-SA 4.0 (or a compatible license) — you may not
+    relicense the adapted data under MIT or proprietary terms.
+  - No additional restrictions: you may not apply legal terms or
+    technological measures that restrict others from exercising the
+    rights CC BY-SA 4.0 grants in this material.
+
+Original Mandellamatrix-authored rows or fields that are merely stored
+alongside the Wikipedia-derived material in the same files are not
+thereby placed under CC BY-SA 4.0; the carve-out follows the
+Wikipedia-derived material. Where provenance of a specific row or
+field is unclear, treat it as CC BY-SA 4.0 until the import record
+shows otherwise.
+
+=====================================================================
+3. Sidecar files (recommended, not yet present)
+=====================================================================
+
+JSON data files cannot carry license headers, so the carve-out above
+should also travel with the data as machine-readable sidecars.
+Recommended follow-up (Phase 1), so the data stays correctly licensed
+if copied out of this repository:
+
+  - LICENSES/CC-BY-SA-4.0.txt — full CC BY-SA 4.0 legal text.
+  - LICENSES/MIT.txt — full MIT text (LICENSE at root already serves
+    this; a copy under LICENSES/ enables REUSE-style tooling).
+  - A sidecar next to each data file, e.g.
+    form/mandell/lm_table_v2.json.license, stating:
+        SPDX-FileCopyrightText: Wikipedia contributor community
+        SPDX-License-Identifier: CC-BY-SA-4.0
+    (and likewise for lm_table_v1.json and the collisions files, to
+    the extent in section 2), plus a NOTICE.lm_table.md next to the
+    data repeating the attribution in section 2.
+  - Keep the machine-readable manifest embedded in
+    form/mandell/lm_table_v2.json and the import record in
+    director-reports/LM1_IMPORT_ATTRIBUTION_2026-11-11.md in sync
+    whenever the table is re-imported, and update CREDITS.md and
+    this NOTICE in the same change.
