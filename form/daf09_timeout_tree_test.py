@@ -93,10 +93,47 @@ def _pid_alive(pid):
             stat = fh.read()
         return stat[stat.rfind(b")") + 2:].split()[0:1] != [b"Z"]
     except OSError:
-        return False
+        pass
+    if not _PROC_OK:
+        # No /proc in this environment (e.g. bubblewrap sandbox):
+        # existence via kill(pid, 0) is the honest fallback.
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    return False
+
+
+# Identity checks need /proc starttimes. Where /proc is absent
+# (sandbox), they are recorded as explicit SKIPs — never as passes
+# (several would otherwise pass vacuously with starttime=None) and
+# never as failures of the code under test. On a normal host/CI
+# with /proc every check runs.
+_PROC_OK = os.path.exists("/proc/self/stat")
+SKIPS = []
+_PROC_ONLY = {
+    "escaping grandchild had started (pid recorded)",
+    "no post-timeout write from escaping grandchild",
+    "escaping grandchild is dead",
+    "identity positive control: witnessed instance killed",
+    "identity-reuse negative control: stale identity refused",
+    "bare-PID negative control: identity-less entry refused",
+    "gone instance is a clean no-op",
+    "pidfd failure: matching identity NOT signalled via fallback",
+    "pidfd failure: unavailable cleanup reported explicitly",
+    "ESRCH at pidfd_open: gone instance refused, not unavailable",
+    "DIR-F16 consumer: send-EPERM identity in unavailable set",
+    "DIR-F16 consumer: victim survives failed cleanup",
+}
 
 
 def _rec(name, cond, detail=""):
+    if not _PROC_OK and (name in _PROC_ONLY
+                         or name.startswith("DIR-F16 send-")):
+        SKIPS.append(name)
+        print(f"SKIP {name} (no /proc in this environment)")
+        return
     RESULTS.append((name, bool(cond), str(detail)[:220]))
 
 
@@ -546,7 +583,8 @@ def main():
     for name, ok_, detail in RESULTS:
         if not ok_:
             print(f"FAIL {name}: {detail}")
-    print(f"DAF09_TIMEOUT_TREE: {passed}/{len(RESULTS)}")
+    print(f"DAF09_TIMEOUT_TREE: {passed}/{len(RESULTS)} run, "
+          f"{len(SKIPS)} skipped (no /proc)")
     return passed == len(RESULTS) and len(RESULTS) > 0
 
 

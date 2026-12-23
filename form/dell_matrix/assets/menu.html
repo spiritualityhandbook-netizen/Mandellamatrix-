@@ -13,7 +13,7 @@
       <h1>Mandellamatrix</h1>
       <p>Main menu — open each surface on its own page. Matrix Walk is first-person cube-to-cube; Lattice is the full idea map; other pages grow the program under Floor &amp; Nursery law. Offline core · live is localhost only.</p>
       <div class="sync-strip" id="sync-strip" aria-live="polite"><span class="dot"></span> <span id="sync-text">syncing…</span></div>
-      <div class="menu-stats" id="stats"></div>
+      <div class="menu-stats" id="stats" aria-live="polite"></div>
       <p class="lede" style="margin-top:10px;font-size:12px">Shortcuts — Keys: Shortcuts — Keys:<!-- pageenh:m-lede --> <kbd>1</kbd> Walk · <kbd>2</kbd> Lattice · <kbd>3</kbd> Nursery · <kbd>4</kbd> Program · <kbd>5</kbd> Personas · <kbd>6</kbd> Forces · <kbd>7</kbd> Geometry · <kbd>8</kbd> Matrices · <kbd>9</kbd> Console · <kbd>N</kbd> Nature · <kbd>0</kbd> Menu · <kbd>?</kbd> help</p>
     </div>
     <div class="menu-grid" id="grid" role="navigation" aria-label="Main surfaces"></div>
@@ -41,7 +41,7 @@
 
   document.getElementById('grid').innerHTML = CARDS.map((c,i) => `
     <a class="menu-card ${c.primary?'primary-card':''}" href="${c.href}" data-key="${i+1}">
-      <div class="ico">${c.ico}</div>
+      <div class="ico" aria-hidden="true">${c.ico}</div>
       <h2>${DM.esc(c.title)}</h2>
       <p>${DM.esc(c.desc)}</p>
       <div class="go">${c.primary?'Start here · ':''}Open → <kbd>${i+1}</kbd></div>

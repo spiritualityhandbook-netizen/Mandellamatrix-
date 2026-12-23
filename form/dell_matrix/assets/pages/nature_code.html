@@ -8,14 +8,14 @@
 <style>
   .noc-wrap { display:flex; flex-direction:column; gap:10px; }
   #noc-canvas {
-    width:100%; max-width:720px; height:420px;
-    background:#0a0e16; border:1px solid var(--line,#243044);
+    width:100%; max-width:720px; height:auto; aspect-ratio:720/420;
+    background:#0a0e16; border:1px solid var(--line);
     border-radius:8px; display:block; touch-action:none;
   }
   .noc-modes { display:flex; flex-wrap:wrap; gap:6px; }
-  .noc-modes button.active { outline:2px solid #6af; }
-  .noc-hint { font-size:13px; opacity:0.85; }
-  .noc-stats { font-family:ui-monospace,monospace; font-size:12px; opacity:0.9; }
+  .noc-modes button.active { outline:2px solid var(--accent); }
+  .noc-hint { font-size:13px; color:var(--muted); }
+  .noc-stats { font-family:var(--mono); font-size:12px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -34,7 +34,7 @@
     </div>
 
     <div class="noc-wrap card">
-      <div class="noc-modes" id="modes">
+      <div class="noc-modes" id="modes" role="group" aria-label="Nature of Code mode">
         <button type="button" data-mode="walker" class="active">0 Walker</button>
         <button type="button" data-mode="forces">1–2 Forces</button>
         <button type="button" data-mode="oscillation">3 Oscillation</button>
@@ -42,8 +42,8 @@
         <button type="button" data-mode="agents">5 Agents</button>
         <button type="button" data-mode="ca">7 CA</button>
       </div>
-      <canvas id="noc-canvas" width="720" height="420"></canvas>
-      <div class="noc-hint" id="hint">Random walk · trail on canvas</div>
+      <canvas id="noc-canvas" width="720" height="420" role="img" aria-label="Nature of Code simulation canvas"></canvas>
+      <div class="noc-hint" id="hint" aria-live="polite">Random walk · trail on canvas</div>
       <div class="noc-stats" id="stats">—</div>
     </div>
 

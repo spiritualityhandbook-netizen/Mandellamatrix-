@@ -42,6 +42,13 @@ Windows/macOS double-click launchers
 yet proven on clean machines; the terminal path above is the
 supported one. Verify with `python3 scripts/install_smoke.py`.
 
+Or install the command: `pip install .` then `mandellamatrix
+YourName` — the same entry point as `python3 launch.py`.
+Your data is kept outside the code in `~/.mandellamatrix/state`
+(set `MANDELLAMATRIX_STATE_DIR` to choose another folder; a
+legacy `form/state/` folder is copied there once, intact, on
+first run and left untouched for you to verify and remove).
+
 ---
 
 ## First minute

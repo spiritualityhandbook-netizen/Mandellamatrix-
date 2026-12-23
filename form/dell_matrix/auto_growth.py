@@ -31,12 +31,9 @@ import json
 import os
 import time
 
-_STATE = os.path.join(os.path.dirname(__file__), "..", "state")
-try:
-    os.makedirs(_STATE, exist_ok=True)
-except OSError:
-    _STATE = os.environ.get("DELLMATRIX_STATE", "/tmp/dellmatrix_state")
-    os.makedirs(_STATE, exist_ok=True)
+from form.state_paths import state_dir as _resolved_state_dir
+
+_STATE = _resolved_state_dir()  # outside package; form/state_paths.py
 LEDGER_PATH = os.path.join(_STATE, "auto_growth_ledger.json")
 
 MIN_VERITA = 0.45

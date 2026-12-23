@@ -14,8 +14,9 @@ except ImportError:
     from form.mandell.floor import FLOOR, assert_floor_intact
     from form.dell_matrix.plane import Plane, Perspective, Skin
     from form.dell_matrix.main_field import MainField, MatrixSession, sync_planes, voluntary_pull
-_PACK_DIR = os.path.join(os.path.dirname(__file__), "..", "state", "packs")
-os.makedirs(_PACK_DIR, exist_ok=True)
+from form.state_paths import state_path as _state_path
+
+_PACK_DIR = _state_path("packs")
 @dataclass
 class BlankCube:
     owner: str
@@ -41,6 +42,7 @@ class BlankCube:
         return {"type": "BlankCubePack", "version": 4, "level": self.level, "owner": self.owner, "contact": self.contact, "created": self.created, "floor": list(FLOOR), "enhance_on": self.enhance_on, "give": {"title": "Mandellamatrix Blank Cube", "rules": ["Floor Alpha·Delta·Omega·Omni never changes", "Your cube is yours — Main sync does not overwrite it", "Ideas need detail + goals so growth is aimed", "Same capabilities as DEV — no personal Ace/Worldwide lore included"]}, "plane": {"perspective": plane.perspective.value, "units": units, "sandboxes": {s: list(sb.member_ids) for s, sb in plane.sandboxes.items()}}}
     def write_pack(self, path: Optional[str] = None) -> str:
         path = path or os.path.join(_PACK_DIR, f"blank_{self.owner}.json")
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(self.export(), f, indent=2)
         return path

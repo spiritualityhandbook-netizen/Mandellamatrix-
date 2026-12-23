@@ -32,14 +32,14 @@
       </div>
     </div>
     <div class="cmdbar" style="margin-bottom:12px">
-      <input id="cmd" class="field mono" placeholder="create an idea called Name · grow ideas 2 · look · page · plant Label · 08[Create] > 15[Map] :: x" autocomplete="off" spellcheck="false"/>
+      <label class="sr-only" for="cmd">Command</label><input id="cmd" class="field mono" placeholder="create an idea called Name · grow ideas 2 · look · page · plant Label · 08[Create] > 15[Map] :: x" autocomplete="off" spellcheck="false"/>
       <button type="button" class="primary" id="go">Run</button>
       <button type="button" class="ghost sm" id="clear" title="Clear result">Clear</button>
     </div>
     <div class="grid-2">
       <div class="card">
         <h3>Result sheet</h3>
-        <pre id="out" class="mono-out" style="min-height:40vh">—</pre>
+        <pre id="out" class="mono-out" style="min-height:40vh" aria-live="polite" aria-label="Command output">—</pre>
       </div>
       <div class="card">
         <h3>Command history</h3>
@@ -82,7 +82,7 @@
     shell.setMeta(`console · @ (${c.join(',')}) · hist ${(s.cmd_history||[]).length}`);
     shell.setFoot(s);
     try{ var _sx=document.getElementById('sync-text'); if(_sx&&DM.formatSyncLine){ _sx.textContent=DM.formatSyncLine(s); } }catch(_e){}
-    $('pos').innerHTML=`center <b>(${c.join(',')})</b> face ${DM.esc(fp.yaw||'N')}<br><span style="color:#7ddea8">${DM.esc(fp.mandel||'')}</span>`;
+    $('pos').innerHTML=`center <b>(${c.join(',')})</b> face ${DM.esc(fp.yaw||'N')}<br><span style="color:var(--code)">${DM.esc(fp.mandel||'')}</span>`;
     const h=s.cmd_history||[];
     $('hist').innerHTML=h.length? h.slice().reverse().map(c=>
       `<button type="button" class="list-item" data-rerun="${DM.esc(c)}"><div class="t">${DM.esc(c)}</div></button>`

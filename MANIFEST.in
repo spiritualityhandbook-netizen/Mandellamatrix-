@@ -1,0 +1,9 @@
+# sdist contents beyond the packages themselves.
+include README.md LICENSE NOTICE LIMITATIONS.md JOIN.md FRONT_DOOR.md
+include CONTRIBUTING.md SECURITY.md CREDITS.md
+include launch.py
+graft docs
+# User state must never ship, including a legacy in-package copy.
+prune form/state
+global-exclude *.pyc
+global-exclude __pycache__

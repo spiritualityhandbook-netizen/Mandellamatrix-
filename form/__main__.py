@@ -1,19 +1,15 @@
-"""python -m form  ->  open the program (status render).
+"""python -m form — alias for the one CLI door (launch.main).
 
-For the interactive REPL use: python3 launch.py [YourName]
+Same arguments as `mandellamatrix` / `python3 launch.py`; there is
+no separate status-render entry point anymore.
 """
 import sys
 
-_args = sys.argv[1:]
-if _args and _args[0] in ("-h", "--help"):
-    print("Usage: python3 -m form [--smoke]")
-    print("Renders program status. Interactive REPL:")
-    print("  python3 launch.py [YourName]")
-elif any(a != "--smoke" for a in _args):
-    print("Unknown option: %s (try --help)"
-          % next(a for a in _args if a != "--smoke"), file=sys.stderr)
+try:
+    from launch import main
+except ImportError:  # source tree not on sys.path
+    print("Run from the project root: python3 launch.py [YourName]",
+          file=sys.stderr)
     raise SystemExit(2)
-else:
-    from form.open import main
 
-    main()
+raise SystemExit(main())

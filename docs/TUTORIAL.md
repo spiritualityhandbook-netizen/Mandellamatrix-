@@ -53,6 +53,9 @@ create → grow → proposals → confirm → look → save
 ```
 help          short list
 help more     full list
+help you      whoami · seat · signup — you and your AIs
+help words    plain meanings (docs/GLOSSARY.md)
+whoami        who you are running as
 status        where you are
 lattice       structure view
 rank          sort nursery
@@ -64,5 +67,7 @@ lang list     EN · LA · ES · FR
 ## Tips
 
 - Growth never writes the live matrix until you **confirm**.
+- Quitting with unsaved work asks first, or autosaves and says so;
+  only `quit discard` throws unsaved work away.
 - `visual` is offline HTML — open the printed path in any browser.
 - No internet, no API keys, no AI required for this path.

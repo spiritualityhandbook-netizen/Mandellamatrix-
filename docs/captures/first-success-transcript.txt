@@ -1,0 +1,170 @@
+$ python3 launch.py Wave4Docs
+create an idea called test
+grow ideas 2
+proposals
+confirm all
+look
+save
+quit
+--- stdout (exit 0) ---
+
+  Mandellamatrix — prerelease (experimental)
+  Note: 'Wave4Docs' is not a registered principal. Sign up: python3 launch.py signup Wave4Docs <Display Name>
+  Offline. Type help for examples, or:
+  create an idea called test
+
+
+  Mandellamatrix — Mandell Origin
+  Offline · Type tutorial  or  help
+  Try: create an idea called test
+  Depth: explain create · la cresce 2
+  Live: live  · look  · zoom <id>  · mode first-run|beginner|builder|depth
+
++- Mandellamatrix · owner=Wave4Docs -+
+| Floor: Alpha · Delta · Omega · Omni (LOCKED)
+| (·_·)  Wave4Docs is at (0, 0), facing N, stand, idle
+| AI AI @ [2.0, 1.0] face N mode=manual · idle
+| ideas=1  nursery=0  gen=1
+| lattice form=cube cells=0  size=12
+| mode=first-run snap=False lens=— persona=—
+| view=growth workshop=— body=stick
+| forces=[growth,water,breath] weather=clear
+| pillars=GROWING avg=0.563  33 matrices · agents=2 · audit=2 · core=5 · entity=2 · growth=4 · language=2 · lens=1 · matrix=6 · perception=2 · safety=1 · visual=4 · workbench=2
+| click=inspect follow_cam=True
+| keys=0 payload=0  (permanent keys)
+| rings: Seed → Token → Body → Lens → Evolve  (Voynich-inspired)
+|   O  
+|  /|\ 
+|  / \ 
+| Floor: Alpha · Delta · Omega · Omni (LOCKED)
+| zoom=overview  units=1
+| view: table plane
+|  · words:Welcome@0.0,0.0[connected] goals=2 (0.0,0.0)
++----------------------------------------------------+
+
+you>   LM: create → bring into being · call forth [FUNCTION · curated governs: Dell 08]
+  LM: an → point-indefinite-one [POINT]
+  LM: idea → form held in mind · pattern [FUNCTION · curated governs: Dell 08]
+  LM: called → [called] ⇒ UNRESOLVED [UNRESOLVED]
+  LM: test → prove by trial [OPERAND · operand (user data — traced, not routed)]
+  LM: semantic_accounted=0.8 · sentence_morpheme_resolved=0.75
+  LM: spine reading: 08[Create] > 08[Create] (projection — not the executed chain)
+  Created idea: "test" id=test
+    strength=0.0 (Empty) complete=False
+    detail: —
+    goals: —
+    missing for Strong: detail, goals
+    tip: add with  set detail <id|label> …  ·  set goals <id|label> a; b; c
+    doors: page | grow ideas 1 | proposals | look
+you>   INPUT: grow ideas 2
+  MANDELL: 13[Loop] > 04[Transform] :: grow
+  SEMANTIC: grow[Loop]
+  ARGUMENTS: cycles=2
+  ROUTE: grow/13 [Loop]
+  DELL: 13 (executed via Dell authority)
+    Mandell: 13[Loop] :: 2
+    English: Loop (Iterate until) → 2
+    Ringed growth: +0 new +1 evolved (1 duplicate suppressed)
+    Loop: requested 2, executed 2.
+    Nursery pending: 1
+  RESULT: ok=True
+  STATE: Ringed growth: +0 new +1 evolved (1 duplicate suppressed); Nursery pending: 1
+  LM: grow → increase by living process [FUNCTION · curated governs: Dell 13]
+  LM: ideas → [ideas] ⇒ UNRESOLVED [UNRESOLVED]
+  LM: 2 → [2] ⇒ UNRESOLVED [UNRESOLVED]
+  LM: semantic_accounted=0.3333 · sentence_morpheme_resolved=0.3333
+  LM: spine reading: 13[Loop] (projection — not the executed chain)
+you>   Nursery has 1 proposal(s):
+    1. aff=0.234 [evolved] welcome_test_1780
+        Welcome → test
+        origin: growth:token
+        reason: Equinox harm=0.00 goals=0.05 hs=0.04 gcoh=0.00
+  Type: confirm <id> | confirm all | reject all | rank | lineage <id or label>
+you>   Confirmed: "Welcome → test"
+  Confirmed 1 proposal(s).
+you>   Facing N · range 5.5 · half-angle 55.0°
+  See 0 · nearest — · skins {}
+    (nothing in view — turn or walk closer)
+  Proximity: AI at 2.24
+  Entities: avatar=1 · companion=1 · idea=3 · lattice=1
+  Multi-scale vision: near=0 · mid=0 · far=0
+  View room: 🌱 Growth — Ideas as plants with stages
+      O  
+     /|\ 
+     / \ 
+you>   INPUT: save
+  MANDELL: 10[Keep]
+  SEMANTIC: save[Keep]
+  ROUTE: save/10 [Keep]
+  DELL: 10 (executed via Dell authority)
+    Mandell: 10[Keep]
+    English: Keep (Pin / persist)
+    Session saved.
+    ideas=3 nursery=0
+    file=/tmp/work/form/state/program_Wave4Docs.json
+  RESULT: ok=True
+  STATE: ideas=3 nursery=0; file=/tmp/work/form/state/program_Wave4Docs.json
+  LM: save → link-except-for [LINK · curated governs: Dell 10]
+  LM: semantic_accounted=1.0 · sentence_morpheme_resolved=0.0
+you>   Goodbye.
+
+
+--- stderr ---
+
+=== REOPEN ===
+look
+quit
+--- stdout (exit 0) ---
+
+  Mandellamatrix — prerelease (experimental)
+  Note: 'Wave4Docs' is not a registered principal. Sign up: python3 launch.py signup Wave4Docs <Display Name>
+  Offline. Type help for examples, or:
+  create an idea called test
+
+
+  Mandellamatrix — Mandell Origin
+  Offline · Type tutorial  or  help
+  Try: create an idea called test
+  Depth: explain create · la cresce 2
+  Live: live  · look  · zoom <id>  · mode first-run|beginner|builder|depth
+
+  Loaded session for Wave4Docs.
++- Mandellamatrix · owner=Wave4Docs -+
+| Floor: Alpha · Delta · Omega · Omni (LOCKED)
+| (·_·)  Wave4Docs is at (0, 0), facing N, stand, idle
+| AI AI @ [2.0, 1.0] face N mode=manual · idle
+| ideas=3  nursery=0  gen=2
+| lattice form=cube cells=3  size=12
+| mode=first-run snap=False lens=— persona=—
+| view=growth workshop=— body=stick
+| forces=[growth,water,breath] weather=clear
+| pillars=GROWING avg=0.644  33 matrices · agents=2 · audit=2 · core=5 · entity=2 · growth=4 · language=2 · lens=1 · matrix=6 · perception=2 · safety=1 · visual=4 · workbench=2
+| click=inspect follow_cam=True
+| keys=0 payload=0  (permanent keys)
+| rings: Seed → Token → Body → Lens → Evolve  (Voynich-inspired)
+|   O  
+|  /|\ 
+|  / \ 
+| Floor: Alpha · Delta · Omega · Omni (LOCKED)
+| zoom=overview  units=3
+| view: table plane
+|  · cube:test@-1.0,-1.0[connected] (-1.0,-1.0)
+|  · seed:Welcome → test@-1.0,0.0[connected] goals=2 (-1.0,0.0)
+|  · words:Welcome@0.0,0.0[connected] goals=2 (0.0,0.0)
++----------------------------------------------------+
+
+you>   Facing N · range 5.5 · half-angle 55.0°
+  See 0 · nearest — · skins {}
+    (nothing in view — turn or walk closer)
+  Proximity: AI at 2.24
+  Entities: avatar=1 · companion=1 · idea=3 · lattice=1
+  Multi-scale vision: near=0 · mid=0 · far=0
+  View room: 🌱 Growth — Ideas as plants with stages
+      O  
+     /|\ 
+     / \ 
+you>   Goodbye.
+
+
+--- stderr ---
+

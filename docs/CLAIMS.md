@@ -62,7 +62,7 @@ clone; no code executed) unless another date is stated, and therefore
 | Visual export exists (interactive offline HTML) — Preview tier | predecessor README verified-working list (DOM-logic tests; named-browser pixel render explicitly not claimed, §7 not-claimed list) | 2026-12-23 | 2027-02-06 |
 | Dock / HCN / Psalm December work is Experimental: propose-tier doors, confirm/grant/learn never guest tools, Simulate withheld; HCN/Psalm halves landed-but-orphaned, not reachable capability | predecessor README December update (predecessor-repo PRs 552–567; "landed-but-orphaned (zero production callers at this head)"); predecessor README rows for `form/dock/`, `form/hcn/` | 2026-12-23 | 2027-02-06 |
 | Python API is Internal: same executor the REPL routes to, no stability promise in prerelease | predecessor README (`form.open.open_program`, `form.mandell.executor.execute_seed`); stability caveat is new prerelease wording, owner decision 2026-12-23 | 2026-12-23 | 2027-02-06 |
-| `src/` and `preform/` are Frozen: legacy/history, do not extend, zero imports from `form/` into the live path | `src/README.md` ("LEGACY (frozen)… Do not extend"); `preform/README.md` ("LEGACY · frozen · not live Form"); predecessor README rows | 2026-12-23 | 2027-02-06 |
+| `src/` and `preform/` are Frozen in the predecessor repo (not present in this staging snapshot, checked 2026-12-23): legacy/history, do not extend | `src/README.md` ("LEGACY (frozen)… Do not extend"); `preform/README.md` ("LEGACY · frozen · not live Form"); predecessor README rows | 2026-12-23 | 2027-02-06 |
 | Not a finished consumer product; not "user-ready"; no live third-party AI dock session, sustained real-world use, or two-physical-machine Exchange claimed | README line 23; predecessor README "Explicitly not claimed" list | 2026-12-23 | 2027-02-06 |
 | Contributor model: anybody may contribute/maintain; named human + their AIs; sign up, name yourself, bring your AIs; AI = CHECKED, owner = CERTIFY | Owner decisions 2026-12-23 (new policy, not a code claim) | 2026-12-23 | 2027-02-06 (policy review) |
 | MIT licensed code; CC BY-SA 4.0 Wikipedia-derived data | `LICENSE`, `NOTICE` | 2026-12-23 | 2027-02-06 |
@@ -78,3 +78,27 @@ clone; no code executed) unless another date is stated, and therefore
 - When the owner certifies, that act — date, scope, snapshot hash — gets its
   own ledger row, and only then may "certified" re-enter public wording,
   scoped exactly as certified.
+
+## Wave4-docs refresh (2026-12-23)
+
+Verified this wave by sandboxed execution or direct text-read of the
+staging tree; same expiry, **2027-02-06**, unless re-verified sooner.
+
+| Claim | Evidence | Verified | Expires |
+|---|---|---|---|
+| First-success loop + reopen persistence work in staging (ideas=3, `test` present after restart) | Sandboxed run 2026-12-23, exit 0: `docs/captures/first-success-transcript.txt`; `VERIFICATION.md` | 2026-12-23 | 2027-02-06 |
+| Install smoke passes; `--help` safe; unknown flags exit 2 (both entry points) | `VERIFICATION.md` results table | 2026-12-23 | 2027-02-06 |
+| Regression is **not** green: partial run 268 OK / 20 RED, interrupted, no summary | `VERIFICATION.md` (counts from per-entry lines) | 2026-12-23 | 2027-02-06 |
+| Principal registry, AI seats, permission matrix, Sybil `can_check` implemented; 30/30 sandboxed checks | `FRONT_DOOR.md`; `form/principals.py`, `form/principals_test.py` | 2026-12-23 | 2027-02-06 |
+| Local registry is not authentication; typed-owner paths remain | `FRONT_DOOR.md` remaining gaps; `LIMITATIONS.md` | 2026-12-23 | 2027-02-06 |
+| Live-visual auth: foreign Host 403, no token 401, token 200, wrong type 415, oversized 413 | `VERIFICATION.md` | 2026-12-23 | 2027-02-06 |
+| 101 operators, 00 Nova–100 Omega, registry present in staging | `form/mandell/registry.py` text-read 2026-12-23 | 2026-12-23 | 2027-02-06 |
+| Beginner vocabulary ≤12 core terms + alias layer + starter-12 list (docs rule; output still says "Nursery") | `docs/VOCABULARY.md`; transcript output | 2026-12-23 | 2027-02-06 |
+| No real screenshots exist; only a labeled text transcript | `docs/SCREENSHOTS.md`; `docs/captures/` contains only the transcript | 2026-12-23 | 2027-02-06 |
+| Version is 0.5.0a1 prerelease | `pyproject.toml` (`version = "0.5.0a1"`) | 2026-12-23 | 2027-02-06 |
+| Prerelease gate open: owner certification, clean-machine, launcher, full-regression, screenshot items unchecked | `PRERELEASE_GATE.md` | 2026-12-23 | 2027-02-06 |
+
+Downgrades applied this wave: identity wording (registry exists but
+is not authentication), CLI unknown-flag limitation (now fixed for
+both entry points), test status (explicitly not green), and the
+`src/`/`preform/` claim scoped to the predecessor repo.

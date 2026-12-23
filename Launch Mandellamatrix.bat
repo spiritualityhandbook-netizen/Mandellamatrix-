@@ -6,7 +6,7 @@ echo  Mandellamatrix — prerelease (experimental)
 echo  Offline. Type help for examples, or:
 echo  create an idea called test
 echo.
-python -m form.repl --owner Operator
+python launch.py
 if errorlevel 1 (
   echo.
   echo  Python could not start.

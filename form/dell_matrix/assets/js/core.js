@@ -19,7 +19,7 @@
   ];
 
   const SKIN = {
-    cube: '#5b9dff', sphere: '#a78bfa', seed: '#34d399', flower: '#fbbf24',
+    cube: '#8fbcff', sphere: '#a78bfa', seed: '#34d399', flower: '#fbbf24',
     building: '#d4a574', words: '#94a3b8', circle: '#2dd4bf', core: '#fb923c',
   };
 
@@ -41,12 +41,16 @@
       const t = document.createElement('div');
       t.id = 'dm-toast';
       t.className = 'toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      t.setAttribute('aria-atomic', 'true');
       document.body.appendChild(t);
     }
     if (!document.getElementById('dm-loading')) {
       const b = document.createElement('div');
       b.id = 'dm-loading';
       b.className = 'loading-bar';
+      b.setAttribute('aria-hidden', 'true');
       document.body.prepend(b);
     }
   }
@@ -128,7 +132,8 @@
   function renderTopbar(active, metaText) {
     const nav = PAGES.map((pg) => {
       const on = pg.id === active ? ' on' : '';
-      return `<a class="nav${on}" href="${pg.href}" title="${esc(pg.label)}">${esc(pg.label)}</a>`; /* enhance:nav-title */
+      const cur = pg.id === active ? ' aria-current="page"' : '';
+      return `<a class="nav${on}" href="${pg.href}"${cur}>${esc(pg.label)}</a>`;
     }).join('');
     return `
       <header class="topbar">
@@ -136,7 +141,7 @@
           <a href="/">Mandellamatrix</a>
           <span class="sub" id="dm-meta">${esc(metaText || 'live')}</span>
         </div>
-        <nav>${nav}</nav>
+        <nav aria-label="Main surfaces">${nav}</nav>
       </header>`;
   }
 
@@ -328,7 +333,7 @@ function pageCard(title, bodyHtml, actionsHtml) {
 
     function drawSkin(n, x, y, r, selected) {
       const skin = n.skin || 'cube';
-      const col = SKIN[skin] || '#5b9dff';
+      const col = SKIN[skin] || '#8fbcff';
       const score = Number(n.score || 0);
       const rr = Math.max(r, Math.min(r + 6, r + score * 1.2));
       // soft halo for in-view
@@ -470,7 +475,7 @@ function pageCard(title, bodyHtml, actionsHtml) {
     ctx.fillRect(8, 8, 120, 20);
     ctx.strokeStyle = 'rgba(91,157,255,0.3)';
     ctx.strokeRect(8, 8, 120, 20);
-    ctx.fillStyle = '#8b97ab';
+    ctx.fillStyle = '#a9b6c9';
     ctx.font = '10px ui-monospace,monospace';
     ctx.fillText(`form=${form} · sc=${sc.toFixed(1)}`, 14, 21);
   }

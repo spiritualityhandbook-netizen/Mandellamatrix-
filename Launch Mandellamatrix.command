@@ -5,7 +5,7 @@ echo " Mandellamatrix — prerelease (experimental)"
 echo " Offline. Type help for examples, or:"
 echo " create an idea called test"
 echo ""
-python3 -m form.repl --owner Operator
+python3 launch.py
 if [ $? -ne 0 ]; then
   echo ""
   echo " Python could not start. Install Python 3 and see docs/INSTALL.md"

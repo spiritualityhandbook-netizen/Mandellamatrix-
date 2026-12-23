@@ -44,8 +44,12 @@ operators. Internal code identifiers keep historical spellings
       python3 launch.py seat list <handle>
       python3 launch.py seat remove <handle> <seat>
 
-  Same commands in the REPL: `whoami`, `seat list|add|remove`,
-  `signup <handle> <Display Name>`. Studio exposes the panel data
+  In the REPL the same commands act on you, so they take no
+  handle: `whoami`, `signup <handle> <Display Name>`,
+  `seat list`, `seat add <name> <provider/model> [proposer|checker]`,
+  `seat remove <name>` (type `help you` in the REPL; plain meanings
+  for every term: `help words` or [docs/GLOSSARY.md](docs/GLOSSARY.md)).
+  Studio exposes the panel data
   at `GET /api/seats` (seat changes via token-checked
   `POST /api/seats`). Seats record a provider/model label only —
   never a key. Permission matrix: humans propose/check/merge,
@@ -81,3 +85,14 @@ bug in this page; open an issue saying where you got stuck.
 - Fork pull requests get no secrets in CI.
 - Be plain and factual. Claims about the product must match the code
   or be labeled vision/roadmap (see [docs/CLAIMS.md](docs/CLAIMS.md)).
+
+## Words and the gate
+
+Beginner vocabulary is budgeted to 12 core terms with an alias layer
+(Nursery = review queue, Dell = operator, CHECKED ≠ certify):
+[docs/VOCABULARY.md](docs/VOCABULARY.md). What still blocks a
+non-prerelease claim, item by item with evidence:
+[PRERELEASE_GATE.md](PRERELEASE_GATE.md). A first contribution that
+needs no code: capture a placeholder screenshot exactly as specified
+in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) and open a PR with the
+machine/date in the caption.

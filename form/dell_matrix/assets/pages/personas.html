@@ -35,7 +35,7 @@
       <div class="card">
         <h3>Quick lens</h3>
         <div class="cmdbar">
-          <input id="persona" class="field" placeholder="persona name for lens…"/>
+          <label class="sr-only" for="persona">Persona name for lens</label><input id="persona" class="field" placeholder="persona name for lens…"/>
           <button type="button" id="btn-lens">Set lens</button>
         </div>
         <div class="row" style="margin-top:8px">
@@ -49,7 +49,7 @@
     </div>
     <div class="card" style="margin-top:12px">
       <h3>Output</h3>
-      <pre id="out" class="mono-out">Command output appears here…</pre>
+      <pre id="out" class="mono-out" aria-live="polite" aria-label="Command output">Command output appears here…</pre>
     </div>
   
     <nav class="row" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)" aria-label="All pages" data-navhub="personas">

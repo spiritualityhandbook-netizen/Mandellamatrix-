@@ -8,10 +8,11 @@
 <link rel="stylesheet" href="/css/app.css"/>
 <style>
 .lat-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
-@media(max-width:900px){.lat-layout{grid-template-columns:1fr}}
+@media(max-width:1024px){.lat-layout{grid-template-columns:minmax(0,1fr) 260px}}
+@media(max-width:760px){.lat-layout{grid-template-columns:minmax(0,1fr)}}
 .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.filters input,.filters select{background:#070b12;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 9px;font-size:12px}
-.filters input{min-width:160px;flex:1}
+.filters input,.filters select{background:var(--inset);min-width:0;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 9px;font-size:12px}
+.filters input{flex:1 1 160px}
 .list-scroll{max-height:min(60vh,520px);overflow:auto}
 </style>
 </head>
@@ -38,27 +39,27 @@
     </div>
     <div id="legend" class="row" style="margin-bottom:10px"></div>
     <div class="filters">
-      <input id="q" placeholder="Filter label, id, skin, words…"/>
-      <select id="skin">
+      <label class="sr-only" for="q">Filter by label, id, skin, or words</label><input id="q" placeholder="Filter label, id, skin, words…"/>
+      <label class="sr-only" for="skin">Filter by skin</label><select id="skin">
         <option value="">All skins</option>
         <option>cube</option><option>sphere</option><option>seed</option>
         <option>flower</option><option>building</option><option>words</option>
         <option>circle</option><option>core</option>
       </select>
-      <select id="sort">
+      <label class="sr-only" for="sort">Sort nodes</label><select id="sort">
         <option value="score">Sort: score</option>
         <option value="dist">Sort: distance</option>
         <option value="label">Sort: label</option>
         <option value="xy">Sort: x,y</option>
       </select>
-      <span class="pill" id="count">0</span>
+      <span class="pill" id="count" aria-live="polite">0</span>
       <span class="pill ok" id="health">—</span>
       <span class="pill" id="form-pill">form</span>
     </div>
     <div class="lat-layout">
-      <div class="lat-map"><canvas id="map" width="800" height="520"></canvas></div>
+      <div class="lat-map"><canvas id="map" width="800" height="520" role="img" aria-label="Lattice map of ideas"></canvas></div>
       <div>
-        <div class="stat" id="sel" style="margin-bottom:8px">Select a node…</div>
+        <div class="stat" id="sel" style="margin-bottom:8px" aria-live="polite">Select a node…</div>
         <div class="list list-scroll" id="list"></div>
         <div class="row" style="margin-top:8px">
           <button type="button" class="sm" id="btn-read" disabled title="Refresh page card">Read</button>
@@ -70,7 +71,7 @@
     <div class="card" style="margin-top:12px">
       <h3 id="page-title">Page</h3>
       <div class="d" id="page-meta"></div>
-      <pre id="page-body" class="mono-out" style="max-height:200px">Select a node to read its page.</pre>
+      <pre id="page-body" class="mono-out" style="max-height:200px" aria-live="polite" aria-label="Selected idea page">Select a node to read its page.</pre>
     </div>
   
     <nav class="row" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)" aria-label="All pages" data-navhub="lattice">
@@ -147,7 +148,7 @@
     const counts={};
     (STATE.nodes||[]).forEach(n=>{ const k=n.skin||'?'; counts[k]=(counts[k]||0)+1; });
     $('legend').innerHTML=Object.keys(counts).sort().map(k=>
-      `<span class="pill" style="border-color:${DM.SKIN[k]||'#5b9dff'}">${DM.esc(k)} ${counts[k]}</span>`
+      `<span class="pill" style="border-color:${DM.SKIN[k]||'#8fbcff'}">${DM.esc(k)} ${counts[k]}</span>`
     ).join(' ');
     $('lede').textContent=`owner ${STATE.owner||'?'} · form ${STATE.form||'?'} · you @ (${center.join(',')}) · edges ${STATE.edges_shown||0}/${STATE.edges_total||(STATE.edges||[]).length}`;
 
@@ -156,7 +157,7 @@
       const el=document.createElement('button');
       el.type='button';
       el.className='list-item'+(SEL&&String(SEL.id)===String(n.id)?' on':'');
-      const col=DM.SKIN[n.skin]||'#5b9dff';
+      const col=DM.SKIN[n.skin]||'#8fbcff';
       el.innerHTML=`<div class="t"><span class="skin-dot" style="background:${col};color:${col}"></span>${DM.esc(n.label||n.id)}</div>
         <div class="m">${DM.esc(n.skin||'')} · score ${n.score??0} · (${n.x},${n.y}) · d ${dist(n,center).toFixed(1)}</div>`;
       el.onclick=()=>select(n);

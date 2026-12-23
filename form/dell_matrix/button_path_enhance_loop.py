@@ -459,7 +459,8 @@ def run(cycles: int = 150, owner: str = "BtnPath150") -> Dict[str, Any]:
     from form.open import open_program
     from form.persist import load, save
 
-    state_path = os.path.join(os.path.dirname(__file__), "..", "state", f"program_{owner}.json")
+    from form.state_paths import state_path as _state_path
+    state_path = _state_path(f"program_{owner}.json")
     state_path = os.path.abspath(state_path)
     if os.path.isfile(state_path):
         try:

@@ -29,6 +29,12 @@ python3 launch.py YourName
 
 No dependencies to install: the core is standard-library only.
 Verify the install with `python3 scripts/install_smoke.py`.
+Alternatively `pip install .` installs the same door as the
+`mandellamatrix` command (`mandellamatrix YourName`,
+`mandellamatrix --help`, `mandellamatrix --version`).
+Your state lives outside the code, in `~/.mandellamatrix/state`
+(or `$MANDELLAMATRIX_STATE_DIR` if you set it); a legacy in-tree
+`form/state/` is copied there once, intact, on first run.
 Windows and macOS launchers (`Launch Mandellamatrix.bat` /
 `Launch Mandellamatrix.command`) are included but not yet proven on clean
 machines — see [LIMITATIONS.md](LIMITATIONS.md).
@@ -47,6 +53,14 @@ save
 quit
 ```
 
+Expected: `grow` leaves 1 proposal in the review queue (output calls
+it the Nursery), `confirm all` confirms it, `save` reports
+`ideas=3`. A real sandboxed text capture of exactly this loop —
+labeled as a transcript, not a screenshot — is in
+[docs/captures/first-success-transcript.txt](docs/captures/first-success-transcript.txt);
+screenshot placeholders and capture instructions are in
+[docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
+
 Then run `python3 launch.py YourName` again — your idea should still
 be there. If it is not, that is a bug; please report it (see
 [SECURITY.md](SECURITY.md) for private reporting of security issues,
@@ -55,7 +69,10 @@ and the issue tracker for everything else).
 Type `help` in the REPL for the command list. Longer guides:
 [docs/INSTALL.md](docs/INSTALL.md) ·
 [docs/TUTORIAL.md](docs/TUTORIAL.md) ·
-[docs/START_HERE.md](docs/START_HERE.md)
+[docs/START_HERE.md](docs/START_HERE.md) ·
+[docs/VOCABULARY.md](docs/VOCABULARY.md) (12 core terms, alias layer,
+starter-12 operators) · [PRERELEASE_GATE.md](PRERELEASE_GATE.md)
+(what still blocks a non-prerelease claim, with evidence)
 
 ## Naming map
 
@@ -87,6 +104,16 @@ AIs. Humans merge; AIs propose; only the owner certifies.
     python3 launch.py signup <handle> <Display Name>
     python3 launch.py seat add <handle> <seat> <provider/model> [proposer|checker]
     python3 launch.py whoami
+
+In the REPL the same commands act on you and take no handle:
+`signup <handle> <Display Name>`, `whoami`, `seat list`,
+`seat add <name> <provider/model> [proposer|checker]`,
+`seat remove <name>` (`help you` in the REPL). Known prerelease bug:
+REPL `whoami`/`seat` currently refuse a registered principal whose
+display name differs from their handle — the CLI commands above
+work; see [LIMITATIONS.md](LIMITATIONS.md). Plain meanings for
+every technical word: `help words` or
+[docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 Start here: [JOIN.md](JOIN.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 

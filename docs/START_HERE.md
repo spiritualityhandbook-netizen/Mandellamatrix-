@@ -31,7 +31,11 @@ quit
 ```
 
 Run it again with the same name — your idea should still be
-there. Type `help` for commands, `tutorial` for the guided path.
+there. Type `help` for commands, `tutorial` for the guided path,
+`whoami` to see who you are running as, and `help words` for plain
+meanings of every technical word ([GLOSSARY.md](GLOSSARY.md)).
+Forgot `save`? Quitting with unsaved work asks first (in a script
+it autosaves and says so); only `quit discard` throws work away.
 
 ## Where next
 

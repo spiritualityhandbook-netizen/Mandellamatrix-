@@ -3,10 +3,11 @@
 AmbientGate — ALL sources realized as local folder adapters (out of preform).
 
 Sources (each default OFF; master default OFF):
-  files      → form/state/inbox/
-  screen     → form/state/screen/     (drop text/png captions .txt)
-  mic        → form/state/mic/        (drop transcripts .txt)
-  clipboard  → form/state/clipboard/  (drop .txt pastes)
+  files      → <state-dir>/inbox/
+  screen     → <state-dir>/screen/     (drop text/png captions .txt)
+  mic        → <state-dir>/mic/        (drop transcripts .txt)
+  clipboard  → <state-dir>/clipboard/  (drop .txt pastes)
+  (<state-dir> = $MANDELLAMATRIX_STATE_DIR or ~/.mandellamatrix/state)
 
 No silent capture of OS mic/screen — operator drops artifacts in folders.
 """
@@ -25,7 +26,9 @@ except ImportError:
     from form.mandell.floor import FLOOR, assert_floor_intact
 
 SOURCES = ("files", "screen", "mic", "clipboard")
-_STATE = os.path.join(os.path.dirname(__file__), "..", "state")
+from form.state_paths import state_dir as _resolved_state_dir
+
+_STATE = _resolved_state_dir()
 _DIRS = {
     "files": os.path.join(_STATE, "inbox"),
     "screen": os.path.join(_STATE, "screen"),

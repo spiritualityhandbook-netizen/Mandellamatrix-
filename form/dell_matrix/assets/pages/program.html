@@ -65,7 +65,7 @@
     </div>
     <div class="card" style="margin-top:12px">
       <h3>Last command output</h3>
-      <pre id="out" class="mono-out">—</pre>
+      <pre id="out" class="mono-out" aria-live="polite" aria-label="Command output">—</pre>
       <button type="button" class="sm" id="btn-clear-out" style="margin-top:8px">Clear output</button>
     </div>
   
@@ -123,7 +123,7 @@
     $('pillars').innerHTML=DM.pillarBars(pil);
     $('form').innerHTML=`form <b>${DM.esc(s.form||'?')}</b> · skin <b>${DM.esc(s.skin||'?')}</b> · dual <b>${DM.esc(fp.dual||'—')}</b>`;
     $('pos').innerHTML=`center <b>(${c.join(',')})</b> · face <b>${DM.esc(fp.yaw||'N')}</b> · look <b>${DM.esc(fp.pitch||'level')}</b><br>
-      <span style="color:#7ddea8">${DM.esc(fp.mandel||'')}</span>`;
+      <span style="color:var(--code)">${DM.esc(fp.mandel||'')}</span>`;
   }
 
   document.querySelectorAll('[data-cmd]').forEach(b=>{

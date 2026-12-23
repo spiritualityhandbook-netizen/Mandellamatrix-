@@ -5,27 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Mandellamatrix · Matrix Walk</title>
 <style>
+/* Tokens mirror assets/css/app.css exactly (one design language). */
 :root{
-  --bg:#05070b;--panel:#0d121a;--line:#243044;--text:#eef2f7;--muted:#8b97ab;
-  --accent:#5b9dff;--accent2:#38bdf8;--ok:#34d399;--warn:#fbbf24;--danger:#f87171;
+  color-scheme:dark;
+  --bg:#05070b;--panel:#0d121a;--panel2:#101826;--surface:#0a1018;
+  --surface2:#162032;--surface-hover:#1c2a42;--surface-active:#1a2f4d;
+  --inset:#070b12;--code-bg:#080c14;--line:#2e4059;
+  --text:#eef2f7;--muted:#a9b6c9;--heading:#c5d0e0;
+  --accent:#8fbcff;--accent2:#38bdf8;--ok:#34d399;--warn:#fbbf24;
+  --danger:#fca5a5;--code:#7ddea8;
+  --primary:#3568c9;--primary2:#2b57ad;--on-primary:#ffffff;
   --wall:#152033;--wall2:#1a2940;--grid:rgba(100,160,255,.14);
-  --font:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --radius:14px;--radius-sm:10px;--gap:12px;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
 button,input,select,textarea{font:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:#162032;color:var(--text);border-radius:10px;padding:8px 10px;min-height:36px}
-button:hover{border-color:var(--accent);background:#1c2a42}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface2);color:var(--text);border-radius:var(--radius-sm);padding:8px 10px;min-height:36px}
+::placeholder{color:var(--muted);opacity:1}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+button:hover{border-color:var(--accent);background:var(--surface-hover)}
 button:active{transform:translateY(1px)}
-/* enhance:focus-visible */
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button:disabled{opacity:.45;cursor:not-allowed}
-button.primary{background:linear-gradient(180deg,#4f8fff,#3b6fd9);border-color:#6aa4ff;color:#fff}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.65;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,var(--primary),var(--primary2));border-color:var(--accent);color:var(--on-primary)}
 button.ghost{background:transparent}
-button.on{box-shadow:0 0 0 1px var(--accent) inset;border-color:var(--accent);background:#1a2f4d}
+button.on{box-shadow:0 0 0 1px var(--accent) inset;border-color:var(--accent);background:var(--surface-active)}
 button.busy{opacity:.7}
 button.sm{min-height:28px;padding:4px 8px;font-size:11px;border-radius:8px}
 kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--muted)}
@@ -34,14 +41,18 @@ kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border
 .offline-banner{display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:60;background:#3b1515ee;border:1px solid var(--danger);color:#fecaca;padding:8px 14px;border-radius:999px;font-size:12px}
 .offline-banner.show{display:block}
 
-.app{display:grid;grid-template-rows:48px 1fr 32px;height:100vh}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101826,#0a0e16);z-index:5}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:6px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#101826,#0a0e16);z-index:5}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .brand h1{margin:0;font-size:14px;font-weight:700;white-space:nowrap}
 .brand .sub{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-end}
 .main{display:grid;grid-template-columns:270px minmax(0,1fr) 300px;min-height:0;position:relative}
 .main.split{grid-template-columns:270px minmax(0,1fr) minmax(280px,38%)}
+@media(max-width:1280px){
+  .main{grid-template-columns:220px minmax(0,1fr) 240px}
+  .main.split{grid-template-columns:220px minmax(0,1fr) minmax(240px,34%)}
+}
 @media(max-width:1100px){
   .main,.main.split{grid-template-columns:1fr}
   .side{display:none}
@@ -58,13 +69,13 @@ kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border
 .card{background:#0a1018;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
 .card h3{margin:0 0 4px;font-size:13px}
 .card .d{font-size:11px;color:var(--muted);line-height:1.4}
-.card.hot{border-color:var(--accent);box-shadow:0 0 0 1px #5b9dff33,0 8px 24px #0006}
+.card.hot{border-color:var(--accent);box-shadow:0 0 0 1px #8fbcff33,0 8px 24px #0006}
 .card button{margin-top:6px}
 .cmdbar{display:flex;gap:6px;margin-top:8px}
-#cmd{flex:1;background:#070b12;border:1px solid var(--line);border-radius:10px;color:#7ddea8;padding:9px 10px;font:12px var(--mono)}
+#cmd{flex:1;min-width:0;background:var(--inset);border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--code);padding:9px 10px;font:12px var(--mono)}
 #log{margin-top:8px;font-size:11px;color:var(--muted);white-space:pre-wrap;min-height:16px;max-height:100px;overflow:auto}
-.bot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;border-top:1px solid var(--line);background:#0a0e16;font-size:11px;color:var(--muted)}
-.bot .mandel{color:#7ddea8;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px;padding:4px 12px;border-top:1px solid var(--line);background:#0a0e16;font-size:11px;color:var(--muted)}
+.bot .mandel{color:var(--code);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conn{display:inline-flex;align-items:center;gap:6px}
 .dot-live{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .dot-live.off{background:var(--danger);box-shadow:0 0 8px var(--danger)}
@@ -81,7 +92,7 @@ kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border
 .navpad button{min-height:40px;font-size:13px}
 .navpad .sp{visibility:hidden}
 .plantbar{display:flex;gap:6px}
-.plantbar input{flex:1;background:#070b12;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 10px;font-size:12px}
+.plantbar input{flex:1;min-width:0;background:var(--inset);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 10px;font-size:12px}
 
 /* WORLD */
 .world-wrap{position:relative;min-height:0;overflow:hidden;background:#02040a}
@@ -109,7 +120,7 @@ kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border
 .compass{box-shadow:0 0 20px #0007}
 .wall-content{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;text-align:center;pointer-events:none}
 .wall .label{position:absolute;top:8px;left:10px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.wall .coord{position:absolute;top:8px;right:10px;font:10px var(--mono);color:#6d7f9c}
+.wall .coord{position:absolute;top:8px;right:10px;font:10px var(--mono);color:var(--muted)}
 .wall .badge{position:absolute;bottom:8px;right:10px;font:10px var(--mono);background:#0c1522;border:1px solid var(--line);border-radius:999px;padding:2px 7px;color:var(--accent2)}
 .wall .title{
   font-size:clamp(13px,2vw,20px);font-weight:700;max-width:92%;line-height:1.25;
@@ -141,7 +152,7 @@ kbd{font:11px var(--mono);background:#182233;border:1px solid var(--line);border
 .radar-hud i{width:14px;height:14px;border-radius:3px;background:#0a1520;border:1px solid #1a2838;display:block}
 .radar-hud i.on{background:var(--accent);opacity:.85}
 .radar-hud i.me{background:var(--accent2);box-shadow:0 0 6px var(--accent2)}
-.walk-trail{position:absolute;left:12px;bottom:12px;z-index:8;font:10px var(--mono);color:#7ddea8;background:#070c14aa;border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:240px}
+.walk-trail{position:absolute;left:12px;bottom:12px;z-index:8;font:10px var(--mono);color:var(--code);background:#070c14aa;border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:240px}
 .toast{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:#0c1522f0;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;font-size:12px;z-index:12;opacity:0;pointer-events:none;transition:opacity .2s;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}
 .dpad{position:absolute;right:12px;bottom:12px;z-index:8;display:grid;grid-template-columns:44px 44px 44px;gap:4px}
@@ -165,8 +176,8 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
 .lat-item .t{font-size:12px;font-weight:650}
 .lat-item .m{font-size:10px;color:var(--muted);margin-top:2px}
 .lat-filters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
-.lat-filters input,.lat-filters select{background:#070b12;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 8px;font-size:11px}
-.lat-filters input{min-width:120px;flex:1}
+.lat-filters input,.lat-filters select{background:var(--inset);min-width:0;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 8px;font-size:11px}
+.lat-filters input{flex:1 1 120px}
 
 .overlay{position:fixed;inset:0;background:#000b;z-index:50;display:none;align-items:stretch;justify-content:center;padding:18px}
 .overlay.show{display:flex}
@@ -194,19 +205,36 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
   .card{padding:8px;margin-bottom:6px}
   .hud-help{display:none}
 }
+@media(max-width:640px){
+  .brand .sub{display:none}
+  .minimap{width:88px;height:88px}
+  .compass{width:52px;height:52px}
+  .radar-hud{top:72px}
+  .hud-help{display:none}
+  .overlay{padding:8px}
+  .sheet,.modal-sm{max-height:96dvh}
+  .toast{white-space:normal;text-align:center}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+  .world.step .room,.world.turn .room,.wall.has-data .dot,.you{animation:none !important}
+  button:active,.plane-card:hover{transform:none}
+  .plane-card:hover{transform:translateX(-50%)}
+}
+@media(forced-colors:active){button,.card,.wall{border:1px solid ButtonText}}
 </style>
 </head>
 <body>
 <div class="loading-bar" id="loading-bar"></div>
-<div class="offline-banner" id="offline-banner">Offline — live server unreachable</div>
+<div class="offline-banner" id="offline-banner" role="alert">Offline — live server unreachable</div>
 <div class="app">
   <header class="top">
     <div class="brand">
       <h1>Mandellamatrix · Matrix Walk</h1>
-      <div class="sub" id="meta">connecting…</div>
+      <div class="sub" id="meta" aria-live="polite">connecting…</div>
     </div>
     <div class="top-actions">
-      <a href="/" target="_top" style="color:#7dd3fc;font-size:12px;text-decoration:none;border:1px solid #243044;border-radius:10px;padding:8px 10px;min-height:36px;display:inline-flex;align-items:center">Menu</a>
+      <a href="/" target="_top" style="color:var(--accent2);font-size:12px;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:36px;display:inline-flex;align-items:center">Menu</a>
       <button type="button" data-c="cube" data-form="cube" title="Form: cube">Cube</button>
       <button type="button" data-c="sphere" data-form="sphere" title="Form: sphere">Sphere</button>
       <button type="button" data-c="flower" data-form="flower" title="Form: flower">Flower</button>
@@ -227,12 +255,12 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
     <aside class="side" id="side-left">
       <h2>Navigate</h2>
       <div class="navpad">
-        <button type="button" class="sp">·</button>
-        <button type="button" data-c="fp forward" title="W">▲</button>
-        <button type="button" class="sp">·</button>
-        <button type="button" data-c="fp turn left" title="A">◀</button>
-        <button type="button" data-c="fp back" title="S">▼</button>
-        <button type="button" data-c="fp turn right" title="D">▶</button>
+        <button type="button" class="sp" aria-hidden="true" tabindex="-1" disabled>·</button>
+        <button type="button" data-c="fp forward" title="W"><span aria-hidden="true">▲</span><span class="sr-only">Move forward</span></button>
+        <button type="button" class="sp" aria-hidden="true" tabindex="-1" disabled>·</button>
+        <button type="button" data-c="fp turn left" title="A"><span aria-hidden="true">◀</span><span class="sr-only">Turn left</span></button>
+        <button type="button" data-c="fp back" title="S"><span aria-hidden="true">▼</span><span class="sr-only">Move back</span></button>
+        <button type="button" data-c="fp turn right" title="D"><span aria-hidden="true">▶</span><span class="sr-only">Turn right</span></button>
         <button type="button" data-c="fp up" title="R">Up</button>
         <button type="button" data-c="strafe left" title="Shift+A">SL</button>
         <button type="button" data-c="fp down" title="F">Dn</button>
@@ -250,7 +278,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
 
       <h2>Plant here</h2>
       <div class="plantbar">
-        <input id="plant-label" placeholder="New idea label…" maxlength="80"/>
+        <label class="sr-only" for="plant-label">New idea label</label><input id="plant-label" placeholder="New idea label…" maxlength="80"/>
         <button type="button" class="primary sm" id="btn-plant">Plant</button>
       </div>
 
@@ -276,13 +304,13 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
 
       <h2>Find</h2>
       <div class="cmdbar">
-        <input id="find-q" placeholder="find label / words…"/>
+        <label class="sr-only" for="find-q">Find by label or words</label><input id="find-q" placeholder="find label / words…"/>
         <button type="button" id="btn-find">Find</button>
       </div>
 
       <h2>Command</h2>
       <div class="cmdbar">
-        <input id="cmd" placeholder="Mandell / English / plant …" autocomplete="off" spellcheck="false"/>
+        <label class="sr-only" for="cmd">Command</label><input id="cmd" placeholder="Mandell / English / plant …" autocomplete="off" spellcheck="false"/>
         <button type="button" class="primary" id="send">Go</button>
       </div>
       <div id="log" aria-live="polite"></div>
@@ -312,19 +340,19 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
         <div class="compass" title="Facing"><div class="ring"></div><div class="n">N</div><div class="needle" id="compass-needle"></div></div>
         <div class="radar-hud" id="radar-hud" title="Local radar · click lattice"></div>
         <div class="minimap" id="minimap" title="Open Main Lattice">
-          <canvas id="map" width="132" height="132"></canvas>
+          <canvas id="map" width="132" height="132" role="img" aria-label="Minimap of nearby cells"></canvas>
           <div class="cap">lattice · click</div>
         </div>
         <div class="walk-trail" id="walk-trail"></div>
         <div class="dpad">
           <span></span>
-          <button title="fp forward" type="button" data-c="fp forward">▲</button>
+          <button title="fp forward" type="button" data-c="fp forward"><span aria-hidden="true">▲</span><span class="sr-only">Move forward</span></button>
           <span></span>
-          <button title="fp turn left" type="button" data-c="fp turn left">◀</button>
-          <button title="fp back" type="button" data-c="fp back">▼</button>
-          <button title="fp turn right" type="button" data-c="fp turn right">▶</button>
+          <button title="fp turn left" type="button" data-c="fp turn left"><span aria-hidden="true">◀</span><span class="sr-only">Turn left</span></button>
+          <button title="fp back" type="button" data-c="fp back"><span aria-hidden="true">▼</span><span class="sr-only">Move back</span></button>
+          <button title="fp turn right" type="button" data-c="fp turn right"><span aria-hidden="true">▶</span><span class="sr-only">Turn right</span></button>
         </div>
-        <div class="toast" id="toast"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
     </section>
 
@@ -356,10 +384,10 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
       </div>
       <div class="bd">
         <div class="lat-filters">
-          <input id="dock-q" placeholder="Filter…"/>
-          <select id="dock-sort"><option value="score">score</option><option value="dist">dist</option><option value="label">label</option></select>
+          <label class="sr-only" for="dock-q">Filter lattice</label><input id="dock-q" placeholder="Filter…"/>
+          <label class="sr-only" for="dock-sort">Sort lattice</label><select id="dock-sort"><option value="score">score</option><option value="dist">dist</option><option value="label">label</option></select>
         </div>
-        <div class="lat-map"><canvas id="dock-canvas" width="400" height="220"></canvas></div>
+        <div class="lat-map"><canvas id="dock-canvas" width="400" height="220" role="img" aria-label="Lattice map"></canvas></div>
         <div id="dock-list"></div>
       </div>
     </aside>
@@ -371,7 +399,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
   </footer>
 </div>
 
-<div class="overlay" id="page-modal" role="dialog" aria-modal="true">
+<div class="overlay" id="page-modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
   <div class="modal-sm">
     <h2 id="m-title">Page</h2>
     <div class="d" id="m-meta"></div>
@@ -384,7 +412,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
   </div>
 </div>
 
-<div class="overlay" id="results-modal" role="dialog" aria-modal="true">
+<div class="overlay" id="results-modal" role="dialog" aria-modal="true" aria-labelledby="r-title">
   <div class="modal-sm">
     <h2 id="r-title">Result</h2>
     <div class="d" id="r-meta"></div>
@@ -398,7 +426,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
   </div>
 </div>
 
-<div class="overlay" id="lattice-modal" role="dialog" aria-modal="true">
+<div class="overlay" id="lattice-modal" role="dialog" aria-modal="true" aria-label="Main Lattice">
   <div class="sheet">
     <div class="sheet-head">
       <div>
@@ -414,14 +442,14 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
     <div class="sheet-body">
       <div id="lat-legend" class="stat" style="margin-bottom:8px"></div>
       <div class="lat-filters">
-        <input id="lat-q" placeholder="Filter by label, id, skin, words…"/>
-        <select id="lat-skin">
+        <label class="sr-only" for="lat-q">Filter by label, id, skin, or words</label><input id="lat-q" placeholder="Filter by label, id, skin, words…"/>
+        <label class="sr-only" for="lat-skin">Filter by skin</label><select id="lat-skin">
           <option value="">All skins</option>
           <option>cube</option><option>sphere</option><option>seed</option>
           <option>flower</option><option>building</option><option>words</option>
           <option>circle</option><option>core</option>
         </select>
-        <select id="lat-sort">
+        <label class="sr-only" for="lat-sort">Sort lattice</label><select id="lat-sort">
           <option value="score">Sort: score</option>
           <option value="label">Sort: label</option>
           <option value="dist">Sort: distance</option>
@@ -433,7 +461,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
         <button title="audit" type="button" data-c="audit" data-panel="1">Audit</button>
       </div>
       <div class="lat-layout">
-        <div class="lat-map"><canvas id="lat-canvas" width="800" height="520"></canvas></div>
+        <div class="lat-map"><canvas id="lat-canvas" width="800" height="520" role="img" aria-label="Lattice map"></canvas></div>
         <div>
           <div class="stat" style="margin-bottom:8px" id="lat-sel">Select a node…</div>
           <div class="lat-list" id="lat-list" style="max-height:52vh;overflow:auto"></div>
@@ -453,7 +481,7 @@ body.form-flash .world{filter:brightness(1.15) saturate(1.2);transition:filter .
 <script>
 (function(){
 'use strict';
-const SKIN={cube:'#5b9dff',sphere:'#a78bfa',seed:'#34d399',flower:'#fbbf24',building:'#d4a574',words:'#94a3b8',circle:'#2dd4bf',core:'#fb923c'};
+const SKIN={cube:'#8fbcff',sphere:'#a78bfa',seed:'#34d399',flower:'#fbbf24',building:'#d4a574',words:'#94a3b8',circle:'#2dd4bf',core:'#fb923c'};
 const YAW_DEG={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315};
 let STATE=null, OPEN_ID=null, OPEN_NODE=null, animLock=false, busy=false, lastForm=null;
 let lastResult={title:'',body:'',cmd:''};
@@ -562,7 +590,7 @@ function pageCard(pg, compact){
   if(pg.empty){
     return `<div class="card"><h3>${esc(pg.title||'Void cell')}</h3>
       <div class="d">${esc(pg.body||'')}</div>
-      <div class="d" style="color:#7ddea8;margin-top:4px">${esc(pg.mandel||'')}</div>
+      <div class="d" style="color:var(--code);margin-top:4px">${esc(pg.mandel||'')}</div>
       <button title="grow ideas 1" type="button" class="sm" data-c="grow ideas 1" data-panel="1">Grow</button>
       <button type="button" class="sm" id="void-lat-btn">Lattice</button></div>`;
   }
@@ -573,7 +601,7 @@ function pageCard(pg, compact){
     <div class="d">${esc(pg.skin||'')} · res ${pg.resonance??pg.score??'—'} · shell ${pg.shell??'—'}</div>
     <div class="d">${esc(short(pg.detail||pg.words||'', compact?90:180))}</div>
     ${goals?`<div class="d">goals: ${esc(goals)}</div>`:''}
-    <div class="d" style="color:#7ddea8">${esc(pg.mandel||'')}</div>
+    <div class="d" style="color:var(--code)">${esc(pg.mandel||'')}</div>
     ${id?`<button type="button" class="sm" data-open="${esc(id)}">Read</button>
       <button title="zoom ${esc(id)}" type="button" class="sm" data-c="zoom ${esc(id)}">Zoom</button>
       <button type="button" class="sm" data-goto="${esc(id)}">Walk</button>`:''}
@@ -585,7 +613,7 @@ function fillWall(el, face, name){
   const pg=(face&&face.page)||{};
   const empty=!face||face.empty;
   const coord=(face&&face.coord)?face.coord.join(','):'';
-  const col=SKIN[pg.skin]||face.color||'#5b9dff';
+  const col=SKIN[pg.skin]||face.color||'#8fbcff';
   const mandel=face.mandel||pg.mandel||'';
   const count=face&&face.count!=null?face.count:0;
   const shell=(pg.shell!=null)?pg.shell:'';
@@ -596,7 +624,7 @@ function fillWall(el, face, name){
       <span class="label">${name}</span><span class="coord">(${esc(coord)})</span>
       <div class="void">◇</div>
       <div class="title" style="opacity:.55">void cell</div>
-      <div class="meta">click → (${esc(coord)})${shell!==''?` · shell ${shell}`:''}<br><span style="color:#7ddea8">${esc(mandel)}</span></div>
+      <div class="meta">click → (${esc(coord)})${shell!==''?` · shell ${shell}`:''}<br><span style="color:var(--code)">${esc(mandel)}</span></div>
     </div>`;
   } else {
     el.innerHTML=`<div class="wall-content">
@@ -604,7 +632,7 @@ function fillWall(el, face, name){
       ${count?`<span class="badge">×${count}</span>`:''}
       <div class="dot" style="color:${col};background:${col}"></div>
       <div class="title">${esc(pg.title||pg.label||'—')}</div>
-      <div class="meta">${esc(pg.skin||'')} · res ${pg.resonance??'—'} · shell ${shell}<br>${esc(short(pg.detail||pg.words||'',80))}<br><span style="color:#7ddea8">${esc(mandel)}</span></div>
+      <div class="meta">${esc(pg.skin||'')} · res ${pg.resonance??'—'} · shell ${shell}<br>${esc(short(pg.detail||pg.words||'',80))}<br><span style="color:var(--code)">${esc(mandel)}</span></div>
     </div>`;
   }
 }
@@ -639,7 +667,7 @@ function drawMinimap(fp, nodes){
     const x=cx+((n.x||0)-center[0])*scale;
     const y=cy-((n.y||0)-center[1])*scale;
     if(x<-4||y<-4||x>W+4||y>H+4) return;
-    const col=SKIN[n.skin]||'#5b9dff';
+    const col=SKIN[n.skin]||'#8fbcff';
     ctx.fillStyle=col;
     if(n.skin==='cube'||n.skin==='building'){ ctx.fillRect(x-2.5,y-2.5,5,5); }
     else { ctx.beginPath(); ctx.arc(x,y,2.6,0,Math.PI*2); ctx.fill(); }
@@ -797,7 +825,7 @@ function render(s){
 
   $('meta').textContent=`owner=${s.owner||'?'} · ideas=${s.ideas??0} · form=${form} · gen=${s.generation??0} · occ faces ${fp.occupied_faces??'—'} · ${(s.pillars||{}).label||'—'}`;
   $('nav-stat').innerHTML=`<b>Center</b> (${c.join(',')}) · face <b>${esc(fp.yaw||'N')}</b> · look <b>${esc(fp.pitch||'level')}</b><br>
-    <span style="color:#7ddea8">${esc(fp.mandel||'')}</span><br>
+    <span style="color:var(--code)">${esc(fp.mandel||'')}</span><br>
     cell <b>${esc(fp.cell_kind||'cube')}</b> · dual <b>${esc(fp.dual||'—')}</b> · infinite ${fp.infinite?'yes':'no'}`;
   $('bot-mandel').textContent=fp.mandel||'15[Map] :: …';
   $('bot-left').textContent=`Floor locked · ideas ${s.ideas??0} · nursery ${(s.nursery||[]).length} · gen ${s.generation??0} · ${s.view_mode||'first_person'}`;
@@ -949,7 +977,7 @@ function drawLatticeOnto(canvas, s, nodes, cam){
     const x=cx+(n.x||0)*sc, y=cy-(n.y||0)*sc;
     if(x<-10||y<-10||x>W+10||y>H+10) return;
     const sel=LAT_SEL&&String(LAT_SEL.id)===String(n.id);
-    const col=SKIN[n.skin]||'#5b9dff';
+    const col=SKIN[n.skin]||'#8fbcff';
     const r=sel?7:Math.max(3.5, 3.2+Math.min(4, Number(n.score||0)*0.8));
     if(inView.has(String(n.id))){
       ctx.fillStyle='rgba(255,255,255,.10)';
@@ -1023,7 +1051,7 @@ function fillLattice(s){
   const counts={};
   (s.nodes||[]).forEach(n=>{ const k=n.skin||'?'; counts[k]=(counts[k]||0)+1; });
   $('lat-legend').innerHTML=Object.keys(counts).sort().map(k=>
-    `<span class="pill" style="border-color:${SKIN[k]||'#5b9dff'}">${esc(k)} ${counts[k]}</span>`
+    `<span class="pill" style="border-color:${SKIN[k]||'#8fbcff'}">${esc(k)} ${counts[k]}</span>`
   ).join(' ');
 
   const list=$('lat-list'); list.innerHTML='';
