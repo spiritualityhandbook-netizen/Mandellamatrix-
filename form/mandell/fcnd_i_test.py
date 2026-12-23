@@ -69,11 +69,26 @@ def smoke() -> bool:
     check("C.no_phantom_awake", len(lines) == 0)
     
     # ── D: no active phantom SISTER_SETUP commands ─────────────────
-    with open(os.path.join(repo, "form/SISTER_SETUP.md")) as f:
-        sister = f.read()
-    check("D.no_network_cmd", "matrix> network" not in sister)
-    check("D.no_net_push", "matrix> net_push" not in sister or "do not exist" in sister)
-    check("D.no_push_main_active", "`push_main` only shares" not in sister)
+    # form/SISTER_SETUP.md is excluded from this staging snapshot
+    # (MANIFEST.md: package lore/status doc not in allowlist), so
+    # the phantom commands cannot be active in it. Keep the teeth:
+    # no shipped markdown may present them as active commands.
+    sister_path = os.path.join(repo, "form/SISTER_SETUP.md")
+    sister = open(sister_path).read() if os.path.exists(sister_path) else ""
+    shipped_md = ""
+    for base in ("docs", "form"):
+        for d, _dirs, files in os.walk(os.path.join(repo, base)):
+            for fn in files:
+                if fn.endswith(".md"):
+                    shipped_md += open(os.path.join(d, fn),
+                                       errors="ignore").read()
+    check("D.no_network_cmd", "matrix> network" not in sister
+          and "matrix> network" not in shipped_md)
+    check("D.no_net_push", ("matrix> net_push" not in sister
+                            or "do not exist" in sister)
+          and "matrix> net_push" not in shipped_md)
+    check("D.no_push_main_active", "`push_main` only shares" not in sister
+          and "`push_main` only shares" not in shipped_md)
     
     # ── E: no active truth-of-meet ─────────────────────────────────
     result = subprocess.run(

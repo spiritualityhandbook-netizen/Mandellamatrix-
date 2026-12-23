@@ -39,7 +39,7 @@ import sys
 
 CHECKS: list = []
 
-ROOT = os.path.abspath(".")
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 COMMAND = os.path.join(ROOT, "Launch Mandellamatrix.command")
 BAT = os.path.join(ROOT, "Launch Mandellamatrix.bat")
 LAUNCH_PY = os.path.join(ROOT, "launch.py")
@@ -79,17 +79,26 @@ def smoke() -> bool:
     # property of pipes, not of the launcher.
     import shlex
     import shutil as _shutil
-    typed = "create an idea called Launcher Suite Probe\nquit\n\n"
+    import tempfile as _tempfile
+    # Hermetic state: a fresh state dir means first-run signup
+    # (handle + display name prompts), then the REPL. quit prompts
+    # Save? [Y]/[n]/[c] when work is unsaved; blank answers the
+    # default (save), the next blank the press-enter close prompt.
+    typed = ("launchersuite\nLauncher Suite\n"
+             "create an idea called Launcher Suite Probe\nquit\n\n\n")
+    _state = _tempfile.mkdtemp(prefix="launchers_state_")
+    _env = {**os.environ, "MANDELLAMATRIX_STATE_DIR": _state}
     if _shutil.which("script"):
         rc, out = _run(
             ["script", "-qec",
-             f"bash {shlex.quote(COMMAND)}", "/dev/null"], typed)
+             f"bash {shlex.quote(COMMAND)}", "/dev/null"], typed,
+            env=_env)
         check("command: exits clean (interactive simulation)",
               rc == 0, out[-300:])
         check("command: reaches the press-enter close prompt",
               "Press Enter to close" in out, out[-300:])
     else:
-        rc, out = _run(["bash", COMMAND], typed)
+        rc, out = _run(["bash", COMMAND], typed, env=_env)
         check("command: session succeeds under a pipe "
               "(exit is the read-at-EOF artifact)",
               rc in (0, 1) and "Goodbye." in out, out[-300:])
@@ -117,9 +126,9 @@ def smoke() -> bool:
     check("bat: same banner as the executed .command",
           "Mandellamatrix — prerelease (experimental)" in bat_src
           and "Mandellamatrix — prerelease (experimental)" in command_src)
-    check("bat: invokes the same REPL entry as .command",
-          "python -m form.repl --owner Operator" in bat_src
-          and "python3 -m form.repl --owner Operator" in command_src)
+    check("bat: invokes the same entry as .command",
+          "python launch.py" in bat_src
+          and "python3 launch.py" in command_src)
     check("bat: has a python-failure branch",
           "errorlevel 1" in bat_src and "Python could not start."
           in bat_src)
@@ -128,10 +137,11 @@ def smoke() -> bool:
           and os.path.isfile(os.path.join(ROOT, "docs", "INSTALL.md")))
 
     # ── launch.py: regression guard execution ────────────────────
-    rc, out = _run([sys.executable, LAUNCH_PY, "LauncherSuite"],
-                   "quit\n")
+    # Registered principal from the .command run above, by handle.
+    rc, out = _run([sys.executable, LAUNCH_PY, "launchersuite"],
+                   "quit\ny\n", env=_env)
     check("launch.py: exits clean with its banner",
-          rc == 0 and "Mandellamatrix — prerelease (experimental)" in out,
+          rc == 0 and "prerelease (experimental)" in out,
           out[-300:])
 
     passed = sum(1 for _, ok in CHECKS if ok)

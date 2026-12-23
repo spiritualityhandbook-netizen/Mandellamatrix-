@@ -13,6 +13,8 @@ from __future__ import annotations
 import sys
 import os
 import json
+import re
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -30,11 +32,24 @@ def check(name, cond):
         raise AssertionError(name)
 
 
-def _post(port, cmd):
+def _token(port):
+    """Fetch the per-launch live token the way the served UI does:
+    from the page's live-token meta. /cmd and /state require it as
+    X-Live-Token since the token lock; unauthenticated calls 401."""
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as r:
+        html = r.read().decode()
+    m = re.search(r'name="live-token"\s+content="([^"]+)"', html)
+    assert m, "live-token meta not found on served page"
+    return m.group(1)
+
+
+def _post(port, cmd, token=None):
     data = json.dumps({"cmd": cmd}).encode()
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Live-Token"] = token
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/cmd", data=data,
-        headers={"Content-Type": "application/json"},
+        f"http://127.0.0.1:{port}/cmd", data=data, headers=headers,
     )
     with urllib.request.urlopen(req, timeout=10) as r:
         return r.status, r.read().decode()
@@ -45,8 +60,15 @@ def run_all():
     info = live_visual.start_live(p, port=18771, background=True)
     port = info["port"]
     try:
+        token = _token(port)
+        # 0. token lock: no token -> 401, nothing executed
+        try:
+            _post(port, "create an idea called lri_probe")
+            check("POST /cmd without token refused 401", False)
+        except urllib.error.HTTPError as e:
+            check("POST /cmd without token refused 401", e.code == 401)
         # 1. mutating POST returns HTTP 200 (not a dropped connection)
-        status, body = _post(port, "create an idea called lri_probe")
+        status, body = _post(port, "create an idea called lri_probe", token)
         check("POST /cmd returns HTTP 200", status == 200)
 
         # 2. body is valid JSON with ok=True
@@ -58,13 +80,16 @@ def run_all():
         check("receipt carries string idea id", isinstance(cid, str) and cid)
 
         # 4. receipt <-> observable state consistency
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/state", timeout=10) as r:
+        state_req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/state",
+            headers={"X-Live-Token": token})
+        with urllib.request.urlopen(state_req, timeout=10) as r:
             state = json.loads(r.read().decode())
         node_ids = [n.get("id") for n in state.get("nodes", [])]
         check("receipt id present in /state", cid in node_ids or cid in p.cube.session.plane.units)
 
         # 5. retry is an honest duplicate (dedup), not a silent drop or overwrite
-        status2, body2 = _post(port, "create an idea called lri_probe")
+        status2, body2 = _post(port, "create an idea called lri_probe", token)
         d2 = json.loads(body2)
         check("retry returns HTTP 200 JSON ok", status2 == 200 and d2.get("ok") is True)
         check("retry mints distinct dedup id", d2.get("create", {}).get("id") == f"{cid}_1")
